@@ -1,9 +1,11 @@
 {
   "info": {
+    "_postman_id": "a73b812e-f86a-4b5e-a809-b1cbf7fd00e4",
     "name": "Task Management API - Fixed Runner",
-    "_postman_id": "a8d242d4-631a-4d5b-9263-f0f32b0b8dc6",
+    "description": "Run all 29 requests in their listed order with one iteration, local development database only. Cleanup runs last. Unexpected HTTP statuses stop the run to protect dependent tests; failed runs may leave test records. No request-ID jumps. missingId must not exist in either table.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Run all 29 requests in their listed order with one iteration, local development database only. Cleanup runs last. Unexpected HTTP statuses stop the run to protect dependent tests; failed runs may leave test records. No request-ID jumps. missingId must not exist in either table."
+    "_exporter_id": "60727042",
+    "_collection_link": "https://go.postman.co/collection/60727042-a73b812e-f86a-4b5e-a809-b1cbf7fd00e4?source=collection_link"
   },
   "item": [
     {
@@ -11,26 +13,6 @@
       "item": [
         {
           "name": "Create User",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/users",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"name\":\"Rahul\",\"email\":\"{{newEmail}}\"}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
           "event": [
             {
               "listen": "prerequest",
@@ -58,16 +40,38 @@
               }
             }
           ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"Rahul\",\r\n    \"email\": \"user{{$guid}}@gmail.com\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Get All Users",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/users",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -81,16 +85,24 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Get User By ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/users/{{userId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -104,30 +116,25 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Update User",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/users/{{userId}}",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"name\":\"Rahul Kumar\",\"email\":\"{{userEmail}}\"}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
           "event": [
             {
               "listen": "test",
@@ -141,6 +148,46 @@
               }
             }
           ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Rahul Kumar\",\"email\":\"{{userEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Email Domain",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
           "response": []
         }
       ]
@@ -150,26 +197,6 @@
       "item": [
         {
           "name": "Create Task",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/tasks",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"title\":\"Learn Spring Boot\",\"description\":\"Complete Mini Project 1\",\"userId\":{{userId}}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
           "event": [
             {
               "listen": "test",
@@ -183,16 +210,38 @@
               }
             }
           ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Learn Spring Boot\",\"description\":\"Complete Mini Project 1\",\"userId\":{{userId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Get All Tasks",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -206,16 +255,24 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Get Task By ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -229,30 +286,25 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Update Task",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"title\":\"Learn Spring Boot\",\"description\":\"Mini Project completed\",\"status\":\"COMPLETED\",\"userId\":{{userId}}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
           "event": [
             {
               "listen": "test",
@@ -266,6 +318,35 @@
               }
             }
           ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Learn Spring Boot\",\"description\":\"Mini Project completed\",\"status\":\"COMPLETED\",\"userId\":{{userId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
           "response": []
         }
       ]
@@ -275,12 +356,6 @@
       "item": [
         {
           "name": "Filter By Status",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks?status=COMPLETED",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -294,16 +369,30 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?status=COMPLETED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "COMPLETED"
+                }
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Filter By User",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks?userId={{userId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -317,16 +406,30 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?userId={{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}"
+                }
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Filter By Status And User",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks?status=COMPLETED&userId={{userId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -340,16 +443,34 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?status=COMPLETED&userId={{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "COMPLETED"
+                },
+                {
+                  "key": "userId",
+                  "value": "{{userId}}"
+                }
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Get User Tasks",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/users/{{userId}}/tasks",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -363,6 +484,22 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "tasks"
+              ]
+            }
+          },
           "response": []
         }
       ]
@@ -372,26 +509,6 @@
       "item": [
         {
           "name": "Duplicate Email",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/users",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"name\":\"Duplicate User\",\"email\":\"{{duplicateEmail}}\"}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
           "event": [
             {
               "listen": "prerequest",
@@ -415,10 +532,6 @@
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Invalid User Input",
           "request": {
             "method": "POST",
             "header": [
@@ -427,18 +540,30 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/users",
-            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\"name\":\"\",\"email\":\"invalid-email\"}",
+              "raw": "{\"name\":\"Duplicate User\",\"email\":\"{{duplicateEmail}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Invalid User Input",
           "event": [
             {
               "listen": "test",
@@ -453,10 +578,6 @@
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Invalid Task Input",
           "request": {
             "method": "POST",
             "header": [
@@ -465,18 +586,30 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/tasks",
-            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\"title\":\"\",\"userId\":-1}",
+              "raw": "{\"name\":\"\",\"email\":\"invalid-email\"}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Invalid Task Input",
           "event": [
             {
               "listen": "test",
@@ -491,10 +624,6 @@
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Invalid Task Status",
           "request": {
             "method": "POST",
             "header": [
@@ -503,8 +632,52 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/tasks",
-            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"\",\"userId\":-1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Task Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\"title\":\"Invalid Status Test\",\"status\":\"FINISHED\",\"userId\":{{userId}}}",
@@ -513,8 +686,22 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Numeric Task Status",
           "event": [
             {
               "listen": "test",
@@ -529,10 +716,6 @@
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Numeric Task Status",
           "request": {
             "method": "POST",
             "header": [
@@ -541,8 +724,6 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/tasks",
-            "description": "",
             "body": {
               "mode": "raw",
               "raw": "{\"title\":\"Invalid Status Test\",\"status\":0,\"userId\":{{userId}}}",
@@ -551,46 +732,22 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
             }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
-                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
-                  "",
-                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
-                ]
-              }
-            }
-          ],
           "response": []
         },
         {
           "name": "Nonexistent User Assignment",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/tasks",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"title\":\"Invalid Assignment\",\"userId\":{{missingId}}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
           "event": [
             {
               "listen": "test",
@@ -605,16 +762,38 @@
               }
             }
           ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Invalid Assignment\",\"userId\":{{missingId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Nonexistent User",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/users/{{missingId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -629,16 +808,25 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{missingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{missingId}}"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Nonexistent Task",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks/{{missingId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -653,16 +841,25 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{missingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{missingId}}"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Negative ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks/-1",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -677,16 +874,25 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/-1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "-1"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Zero ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/users/0",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -701,16 +907,25 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "0"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Invalid Query Parameter",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks?userId=abc",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -725,16 +940,30 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?userId=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "abc"
+                }
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Invalid Status Filter",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks?status=FINISHED",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -749,16 +978,30 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?status=FINISHED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "FINISHED"
+                }
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Delete User With Tasks",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{baseUrl}}/api/users/{{userId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -773,16 +1016,25 @@
               }
             }
           ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Unsupported Method",
-          "request": {
-            "method": "PATCH",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -797,16 +1049,25 @@
               }
             }
           ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Unknown Endpoint",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/unknown",
-            "description": ""
-          },
           "event": [
             {
               "listen": "test",
@@ -821,6 +1082,20 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/unknown",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "unknown"
+              ]
+            }
+          },
           "response": []
         }
       ]
@@ -830,12 +1105,6 @@
       "item": [
         {
           "name": "Delete Task",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
-            "description": "Cleanup: run after filtering and error tests, before Delete User."
-          },
           "event": [
             {
               "listen": "test",
@@ -849,16 +1118,26 @@
               }
             }
           ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "Cleanup: run after filtering and error tests, before Delete User."
+          },
           "response": []
         },
         {
           "name": "Delete User",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{baseUrl}}/api/users/{{userId}}",
-            "description": "Cleanup: run only after Delete Task."
-          },
           "event": [
             {
               "listen": "test",
@@ -872,6 +1151,22 @@
               }
             }
           ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "Cleanup: run only after Delete Task."
+          },
           "response": []
         }
       ]
@@ -880,33 +1175,27 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:8080",
-      "type": "string"
+      "value": "http://localhost:8080"
     },
     {
       "key": "userId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "taskId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "userEmail",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "secondUserId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "missingId",
-      "value": "999999999999",
-      "type": "string"
+      "value": "999999999999"
     }
   ]
 }
