@@ -40,7 +40,8 @@ public class UserService {
     @Transactional
     public UserResponse createUser(UserRequest request) {
 
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmailIgnoreCase(
+        request.getEmail().trim())) { 
 
             throw new DuplicateEmailException(
                     "Email already exists"
@@ -78,8 +79,8 @@ public class UserService {
 
         User user = findUser(id);
 
-        if (userRepository.existsByEmailAndIdNot(
-                request.getEmail(), id)) {
+        if (userRepository.existsByEmailIgnoreCaseAndIdNot(
+        request.getEmail().trim(), id)) { 
 
             throw new DuplicateEmailException(
                     "Email already belongs to another user"

@@ -6,6 +6,7 @@ import com.growfin.task_management_api.service.TaskService;
 import com.growfin.task_management_api.enums.TaskStatus;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +21,7 @@ public class TaskController {
     private final TaskService taskService;
 
     public TaskController(TaskService taskService) {
+
         this.taskService = taskService;
     }
 
@@ -41,6 +43,7 @@ public class TaskController {
             TaskStatus status,
 
             @RequestParam(required = false)
+            @Positive(message = "User ID must be positive")
             Long userId) {
 
         return ResponseEntity.ok(
@@ -50,14 +53,18 @@ public class TaskController {
 
     @GetMapping("/{id}")
     public ResponseEntity<TaskResponse> getTaskById(
-            @PathVariable Long id) {
+            @PathVariable
+            @Positive(message = "Task ID must be positive")
+            Long id) {
 
         return ResponseEntity.ok(taskService.getTaskById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<TaskResponse> updateTask(
-            @PathVariable Long id,
+            @PathVariable
+            @Positive(message = "Task ID must be positive")
+            Long id,
             @Valid @RequestBody TaskRequest request) {
 
         return ResponseEntity.ok(
@@ -67,7 +74,9 @@ public class TaskController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTask(
-            @PathVariable Long id) {
+            @PathVariable
+            @Positive(message = "Task ID must be positive")
+            Long id) {
 
         taskService.deleteTask(id);
 

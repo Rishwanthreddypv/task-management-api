@@ -2,11 +2,12 @@ package com.growfin.task_management_api.controller;
 
 import com.growfin.task_management_api.dto.request.UserRequest;
 import com.growfin.task_management_api.dto.response.UserResponse;
+import com.growfin.task_management_api.dto.response.TaskResponse;
 import com.growfin.task_management_api.service.UserService;
 import com.growfin.task_management_api.service.TaskService;
-import com.growfin.task_management_api.dto.response.TaskResponse;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +23,7 @@ public class UserController {
     private final TaskService taskService;
 
     public UserController(UserService userService,
-                        TaskService taskService) {
+                          TaskService taskService) {
 
         this.userService = userService;
         this.taskService = taskService;
@@ -39,14 +40,6 @@ public class UserController {
                 .body(response);
     }
 
-    @GetMapping("/{id}/tasks")
-    public ResponseEntity<List<TaskResponse>> getUserTasks(
-            @PathVariable Long id) {
-
-        return ResponseEntity.ok(
-                taskService.getAllTasks(null, id)
-        );
-    }
     @GetMapping
     public ResponseEntity<List<UserResponse>> getAllUsers() {
 
@@ -55,14 +48,18 @@ public class UserController {
 
     @GetMapping("/{id}")
     public ResponseEntity<UserResponse> getUserById(
-            @PathVariable Long id) {
+            @PathVariable
+            @Positive(message = "User ID must be positive")
+            Long id) {
 
         return ResponseEntity.ok(userService.getUserById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<UserResponse> updateUser(
-            @PathVariable Long id,
+            @PathVariable
+            @Positive(message = "User ID must be positive")
+            Long id,
             @Valid @RequestBody UserRequest request) {
 
         return ResponseEntity.ok(
@@ -72,10 +69,23 @@ public class UserController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteUser(
-            @PathVariable Long id) {
+            @PathVariable
+            @Positive(message = "User ID must be positive")
+            Long id) {
 
         userService.deleteUser(id);
 
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/tasks")
+    public ResponseEntity<List<TaskResponse>> getUserTasks(
+            @PathVariable
+            @Positive(message = "User ID must be positive")
+            Long id) {
+
+        return ResponseEntity.ok(
+                taskService.getAllTasks(null, id)
+        );
     }
 }
