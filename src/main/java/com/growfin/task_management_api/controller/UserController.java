@@ -3,6 +3,8 @@ package com.growfin.task_management_api.controller;
 import com.growfin.task_management_api.dto.request.UserRequest;
 import com.growfin.task_management_api.dto.response.UserResponse;
 import com.growfin.task_management_api.service.UserService;
+import com.growfin.task_management_api.service.TaskService;
+import com.growfin.task_management_api.dto.response.TaskResponse;
 
 import jakarta.validation.Valid;
 
@@ -17,9 +19,13 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final TaskService taskService;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService,
+                        TaskService taskService) {
+
         this.userService = userService;
+        this.taskService = taskService;
     }
 
     @PostMapping
@@ -33,6 +39,14 @@ public class UserController {
                 .body(response);
     }
 
+    @GetMapping("/{id}/tasks")
+    public ResponseEntity<List<TaskResponse>> getUserTasks(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                taskService.getAllTasks(null, id)
+        );
+    }
     @GetMapping
     public ResponseEntity<List<UserResponse>> getAllUsers() {
 

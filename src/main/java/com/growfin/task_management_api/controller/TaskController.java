@@ -3,6 +3,7 @@ package com.growfin.task_management_api.controller;
 import com.growfin.task_management_api.dto.request.TaskRequest;
 import com.growfin.task_management_api.dto.response.TaskResponse;
 import com.growfin.task_management_api.service.TaskService;
+import com.growfin.task_management_api.enums.TaskStatus;
 
 import jakarta.validation.Valid;
 
@@ -34,9 +35,17 @@ public class TaskController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TaskResponse>> getAllTasks() {
+    public ResponseEntity<List<TaskResponse>> getAllTasks(
 
-        return ResponseEntity.ok(taskService.getAllTasks());
+            @RequestParam(required = false)
+            TaskStatus status,
+
+            @RequestParam(required = false)
+            Long userId) {
+
+        return ResponseEntity.ok(
+                taskService.getAllTasks(status, userId)
+        );
     }
 
     @GetMapping("/{id}")
