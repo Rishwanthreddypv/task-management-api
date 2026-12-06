@@ -5,7 +5,7 @@ import com.growfin.task_management_api.entity.User;
 
 import com.growfin.task_management_api.dto.request.TaskRequest;
 import com.growfin.task_management_api.dto.response.TaskResponse;
-
+import com.growfin.task_management_api.enums.TaskStatus;
 import com.growfin.task_management_api.repository.TaskRepository;
 import com.growfin.task_management_api.repository.UserRepository;
 
@@ -54,10 +54,34 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public List<TaskResponse> getAllTasks() {
+    public List<TaskResponse> getAllTasks(
+            TaskStatus status, Long userId) {
 
-        return taskRepository.findAll()
-                .stream()
+        List<Task> tasks;
+
+        if (userId != null) {
+            findUser(userId);
+        }
+
+        if (status != null && userId != null) {
+
+            tasks = taskRepository
+                    .findByStatusAndUser_Id(status, userId);
+
+        } else if (status != null) {
+
+            tasks = taskRepository.findByStatus(status);
+
+        } else if (userId != null) {
+
+            tasks = taskRepository.findByUser_Id(userId);
+
+        } else {
+
+            tasks = taskRepository.findAll();
+        }
+
+        return tasks.stream()
                 .map(taskMapper::toResponse)
                 .toList();
     }
