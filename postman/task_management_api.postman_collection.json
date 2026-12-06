@@ -1,0 +1,912 @@
+{
+  "info": {
+    "name": "Task Management API - Fixed Runner",
+    "_postman_id": "a8d242d4-631a-4d5b-9263-f0f32b0b8dc6",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run all 29 requests in their listed order with one iteration, local development database only. Cleanup runs last. Unexpected HTTP statuses stop the run to protect dependent tests; failed runs may leave test records. No request-ID jumps. missingId must not exist in either table."
+  },
+  "item": [
+    {
+      "name": "User Management",
+      "item": [
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Rahul\",\"email\":\"{{newEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"userId\"); pm.collectionVariables.unset(\"taskId\"); pm.collectionVariables.unset(\"userEmail\");",
+                  "pm.variables.set(\"newEmail\", \"task-test-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) {",
+                  " const r = pm.response.json();",
+                  " pm.test(\"Generated user ID and normalized email\", () => { pm.expect(r.id).to.be.a(\"number\").above(0); pm.expect(r.email).to.eql(pm.variables.get(\"newEmail\").toLowerCase()); });",
+                  " pm.collectionVariables.set(\"userId\", String(r.id)); pm.collectionVariables.set(\"userEmail\", r.email);",
+                  "}",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get All Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Created user is listed\", () => { const a=pm.response.json(); pm.expect(a).to.be.an(\"array\"); pm.expect(a.some(x=>x.id===Number(pm.collectionVariables.get(\"userId\")))).to.eql(true); });",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get User By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Correct user\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"userId\"))));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Rahul Kumar\",\"email\":\"{{userEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Updated user\", () => { const r=pm.response.json(); pm.expect(r.id).to.eql(Number(pm.collectionVariables.get(\"userId\"))); pm.expect(r.name).to.eql(\"Rahul Kumar\"); pm.expect(r.email).to.eql(pm.collectionVariables.get(\"userEmail\")); });",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Task Management",
+      "item": [
+        {
+          "name": "Create Task",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Learn Spring Boot\",\"description\":\"Complete Mini Project 1\",\"userId\":{{userId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { const r=pm.response.json(); pm.test(\"Generated task ID, default status and assignment\", () => { pm.expect(r.id).to.be.a(\"number\").above(0); pm.expect(r.status).to.eql(\"PENDING\"); pm.expect(r.userId).to.eql(Number(pm.collectionVariables.get(\"userId\"))); }); pm.collectionVariables.set(\"taskId\",String(r.id)); }",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get All Tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Created task is listed\", () => {const a=pm.response.json(); pm.expect(a).to.be.an(\"array\"); pm.expect(a.some(x=>x.id===Number(pm.collectionVariables.get(\"taskId\")))).to.eql(true);});",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get Task By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Correct task and user\", () => {const r=pm.response.json(); pm.expect(r.id).to.eql(Number(pm.collectionVariables.get(\"taskId\"))); pm.expect(r.userId).to.eql(Number(pm.collectionVariables.get(\"userId\")));});",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update Task",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Learn Spring Boot\",\"description\":\"Mini Project completed\",\"status\":\"COMPLETED\",\"userId\":{{userId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Task updated\", () => {const r=pm.response.json(); pm.expect(r.id).to.eql(Number(pm.collectionVariables.get(\"taskId\"))); pm.expect(r.status).to.eql(\"COMPLETED\"); pm.expect(r.description).to.eql(\"Mini Project completed\"); pm.expect(r.userId).to.eql(Number(pm.collectionVariables.get(\"userId\")));});",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Task Filtering",
+      "item": [
+        {
+          "name": "Filter By Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?status=COMPLETED",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Filter matches and includes created task\", () => {const a=pm.response.json(); pm.expect(a).to.be.an(\"array\"); pm.expect(a.every(x=>x.status === \"COMPLETED\")).to.eql(true); pm.expect(a.some(x=>x.id===Number(pm.collectionVariables.get(\"taskId\")))).to.eql(true);});",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Filter By User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?userId={{userId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Filter matches and includes created task\", () => {const a=pm.response.json(); pm.expect(a).to.be.an(\"array\"); pm.expect(a.every(x=>x.userId === Number(pm.collectionVariables.get(\"userId\")))).to.eql(true); pm.expect(a.some(x=>x.id===Number(pm.collectionVariables.get(\"taskId\")))).to.eql(true);});",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Filter By Status And User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?status=COMPLETED&userId={{userId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Filter matches and includes created task\", () => {const a=pm.response.json(); pm.expect(a).to.be.an(\"array\"); pm.expect(a.every(x=>x.status === \"COMPLETED\" && x.userId === Number(pm.collectionVariables.get(\"userId\")))).to.eql(true); pm.expect(a.some(x=>x.id===Number(pm.collectionVariables.get(\"taskId\")))).to.eql(true);});",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get User Tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}/tasks",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Filter matches and includes created task\", () => {const a=pm.response.json(); pm.expect(a).to.be.an(\"array\"); pm.expect(a.every(x=>x.userId === Number(pm.collectionVariables.get(\"userId\")))).to.eql(true); pm.expect(a.some(x=>x.id===Number(pm.collectionVariables.get(\"taskId\")))).to.eql(true);});",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Error Handling",
+      "item": [
+        {
+          "name": "Duplicate Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Duplicate User\",\"email\":\"{{duplicateEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"duplicateEmail\", String(pm.collectionVariables.get(\"userEmail\")).toUpperCase());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(409); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/users\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 409) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Invalid User Input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"\",\"email\":\"invalid-email\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/users\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "pm.test(\"Field errors\", () => {const r=pm.response.json(); pm.expect(r.fieldErrors).to.have.property(\"name\"); pm.expect(r.fieldErrors).to.have.property(\"email\");});",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Invalid Task Input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"\",\"userId\":-1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "pm.test(\"Field errors\", () => {const r=pm.response.json(); pm.expect(r.fieldErrors).to.have.property(\"title\"); pm.expect(r.fieldErrors).to.have.property(\"userId\");});",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Invalid Task Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Invalid Status Test\",\"status\":\"FINISHED\",\"userId\":{{userId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Numeric Task Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Invalid Status Test\",\"status\":0,\"userId\":{{userId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Nonexistent User Assignment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Invalid Assignment\",\"userId\":{{missingId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(404); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 404) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Nonexistent User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{missingId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(404); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/users/{{missingId}}\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 404) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Nonexistent Task",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks/{{missingId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(404); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks/{{missingId}}\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 404) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Negative ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks/-1",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks/-1\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Zero ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/0",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/users/0\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Invalid Query Parameter",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?userId=abc",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Invalid Status Filter",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?status=FINISHED",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(400); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Delete User With Tasks",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(409); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/users/{{userId}}\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 409) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Unsupported Method",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 405\", function () { pm.response.to.have.status(405); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(405); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/tasks/{{taskId}}\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 405) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Unknown Endpoint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/unknown",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Consistent error response\", function () { const r = pm.response.json(); pm.expect(r.status).to.eql(404); pm.expect(r.message).to.be.a(\"string\").and.not.empty; pm.expect(r.path).to.eql(\"/api/unknown\".replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => pm.collectionVariables.get(k))); });",
+                  "",
+                  "if (pm.response.code !== 404) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Cleanup",
+      "item": [
+        {
+          "name": "Delete Task",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "description": "Cleanup: run after filtering and error tests, before Delete User."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+                  "pm.test(\"Empty response\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "description": "Cleanup: run only after Delete Task."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+                  "pm.test(\"Empty response\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "missingId",
+      "value": "999999999999",
+      "type": "string"
+    }
+  ]
+}
