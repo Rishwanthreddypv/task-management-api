@@ -16,6 +16,10 @@ public class UserRequest {
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email format")
     @Size(max = 255, message = "Email cannot exceed 255 characters")
+    @Pattern(
+        regexp = "(?i)^[A-Za-z0-9._%+-]+@gmail\\.com$",
+        message = "Only Gmail addresses are allowed"
+    )
     private String email;
 
     public UserRequest() {
