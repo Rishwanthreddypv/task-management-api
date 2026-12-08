@@ -13,8 +13,6 @@ import com.growfin.task_management_api.exception.ConflictException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
@@ -25,8 +23,7 @@ public class UserService {
     private final TaskRepository taskRepository;
     private final UserMapper userMapper;
 
-    private static final Logger log =
-            LoggerFactory.getLogger(UserService.class);
+  
 
     public UserService(UserRepository userRepository,
                        TaskRepository taskRepository,
@@ -52,7 +49,7 @@ public class UserService {
 
         User savedUser = userRepository.save(user);
 
-        log.info("User created with id={}", savedUser.getId());
+        
 
         return userMapper.toResponse(savedUser);
     }
@@ -91,7 +88,7 @@ public class UserService {
 
         User updatedUser = userRepository.save(user);
 
-        log.info("User updated with id={}", id);
+
 
         return userMapper.toResponse(updatedUser);
     }
@@ -110,7 +107,7 @@ public class UserService {
 
         userRepository.delete(user);
 
-        log.info("User deleted with id={}", id);
+
     }
 
     private User findUser(Long id) {

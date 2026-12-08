@@ -12,9 +12,9 @@ import java.util.List;
 public interface TaskRepository
         extends JpaRepository<Task, Long> {
 
-    boolean existsByUser_Id(Long userId);
+    boolean existsByUser_Id(Long userId); // Used when deleting a user to check if they have any tasks 
 
-    List<Task> findByStatus(TaskStatus status);
+    List<Task> findByStatus(TaskStatus status); 
 
     List<Task> findByUser_Id(Long userId);
 

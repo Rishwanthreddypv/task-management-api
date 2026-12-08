@@ -6,7 +6,7 @@ import com.growfin.task_management_api.dto.response.UserResponse;
 
 import org.springframework.stereotype.Component;
 
-import java.util.Locale;
+
 
 @Component
 public class UserMapper {
@@ -36,7 +36,7 @@ public class UserMapper {
         user.setEmail(
                 request.getEmail()
                         .trim()
-                        .toLowerCase(Locale.ROOT)
+                        .toLowerCase()
         );
     }
 }
