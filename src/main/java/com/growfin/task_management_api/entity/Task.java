@@ -4,17 +4,7 @@ import com.growfin.task_management_api.enums.TaskStatus;
 import jakarta.persistence.*;
 @Entity
 @Table(
-    name = "tasks",
-    indexes = {
-        @Index(
-            name = "idx_tasks_user_id",
-            columnList = "user_id"
-        ),
-        @Index(
-            name = "idx_tasks_status",
-            columnList = "status"
-        )
-    }
+    name = "tasks"
 )
 public class Task {
 

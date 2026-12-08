@@ -15,8 +15,6 @@ import com.growfin.task_management_api.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
@@ -27,8 +25,7 @@ public class TaskService {
     private final UserRepository userRepository;
     private final TaskMapper taskMapper;
 
-    private static final Logger log =
-            LoggerFactory.getLogger(TaskService.class);
+
 
     public TaskService(TaskRepository taskRepository,
                        UserRepository userRepository,
@@ -48,7 +45,7 @@ public class TaskService {
 
         Task savedTask = taskRepository.save(task);
 
-        log.info("Task created with id={}", savedTask.getId());
+
 
         return taskMapper.toResponse(savedTask);
     }
@@ -105,7 +102,7 @@ public class TaskService {
 
         Task updatedTask = taskRepository.save(task);
 
-        log.info("Task updated with id={}", id);
+        
 
         return taskMapper.toResponse(updatedTask);
     }
@@ -117,7 +114,7 @@ public class TaskService {
 
         taskRepository.delete(task);
 
-        log.info("Task deleted with id={}", id);
+        
     }
 
     private Task findTask(Long id) {

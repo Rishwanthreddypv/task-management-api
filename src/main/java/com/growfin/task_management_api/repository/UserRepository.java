@@ -8,9 +8,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface UserRepository
         extends JpaRepository<User, Long> {
+                                //< Entity, type of the Pk>
+   
+    boolean existsByEmailIgnoreCase(String email); // While creating a user
 
-    boolean existsByEmailIgnoreCase(String email);
-
+        // While Updating a user
     boolean existsByEmailIgnoreCaseAndIdNot(
             String email, Long id);
 }

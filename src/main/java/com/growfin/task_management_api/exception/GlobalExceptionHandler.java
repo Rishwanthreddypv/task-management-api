@@ -9,24 +9,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.dao.DataIntegrityViolationException;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
-import org.springframework.http.converter
-        .HttpMessageNotReadableException;
-
-import org.springframework.web.bind
-        .MethodArgumentNotValidException;
-
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import org.springframework.web.method.annotation
-        .MethodArgumentTypeMismatchException;
-
-import org.springframework.web.method.annotation
-        .HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -42,13 +32,14 @@ public class GlobalExceptionHandler {
             + "PENDING, IN_PROGRESS, COMPLETED";
 
 
+    // Handler 1
     // 404 - Resource not found
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(
             ResourceNotFoundException ex,
             HttpServletRequest request) {
 
-        log.warn("Resource not found at {}", request.getRequestURI());
+        log.warn("Resource not found: " + request.getRequestURI(), ex);
 
         return buildResponse(
                 HttpStatus.NOT_FOUND,
@@ -58,30 +49,42 @@ public class GlobalExceptionHandler {
     }
 
 
-    // 409 - Business rule conflict
+    // Handler 2
+    // 409 - Duplicate email and other conflicts
     @ExceptionHandler({
             DuplicateEmailException.class,
-            ConflictException.class
+            ConflictException.class,
+            DataIntegrityViolationException.class
     })
     public ResponseEntity<ErrorResponse> handleConflict(
             RuntimeException ex,
             HttpServletRequest request) {
 
-        log.warn("Business conflict at {}", request.getRequestURI());
+        log.warn("Conflict: " + request.getRequestURI(), ex);
+
+        String message = ex.getMessage();
+
+        if (ex instanceof DataIntegrityViolationException) {
+            message = "Operation violates a database constraint";
+        }
 
         return buildResponse(
                 HttpStatus.CONFLICT,
-                ex.getMessage(),
+                message,
                 request
         );
     }
 
 
-    // 400 - Request body validation
+    // Handler 3
+    // 400 - Request DTO validation
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
             MethodArgumentNotValidException ex,
             HttpServletRequest request) {
+
+        log.warn("DTO validation failed: "
+                + request.getRequestURI(), ex);
 
         Map<String, String> errors = new HashMap<>();
 
@@ -104,47 +107,51 @@ public class GlobalExceptionHandler {
     }
 
 
-    // 400 - Path variable and query parameter validation
-    @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<ErrorResponse> handleParameterValidation(
-            HandlerMethodValidationException ex,
+    // Handler 4
+    // 400 - Invalid input, status or JSON
+    @ExceptionHandler({
+            InvalidTaskStatusException.class,
+            MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class
+    })
+    public ResponseEntity<ErrorResponse> handleBadRequest(
+            Exception ex,
             HttpServletRequest request) {
 
-        if (ex.getStatusCode().is5xxServerError()) {
+        log.warn("Invalid request: " + request.getRequestURI(), ex);
 
-            log.error("Return value validation failed", ex);
+        String message = "Invalid or malformed request body";
 
-            return buildResponse(
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "An unexpected error occurred",
-                    request
-            );
-        }
-
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                "ID parameters must be positive numbers",
-                request
-        );
-    }
-
-
-    // 400 - Invalid parameter type
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ErrorResponse> handleTypeMismatch(
-            MethodArgumentTypeMismatchException ex,
-            HttpServletRequest request) {
-
-        String message;
-
-        if (ex.getRequiredType() == TaskStatus.class) {
+        if (ex instanceof InvalidTaskStatusException) {
 
             message = STATUS_MESSAGE;
 
-        } else {
+        } else if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
 
-            message = "Invalid value for parameter: "
-                    + ex.getName();
+            if (mismatch.getRequiredType() == TaskStatus.class) {
+
+                message = STATUS_MESSAGE;
+
+            } else {
+
+                message = "Invalid value for parameter: "
+                        + mismatch.getName();
+            }
+
+        } else if (ex instanceof HttpMessageNotReadableException) {
+
+            Throwable cause = ex.getCause();
+
+            while (cause != null) {
+
+                if (cause instanceof InvalidTaskStatusException) {
+
+                    message = STATUS_MESSAGE;
+                    break;
+                }
+
+                cause = cause.getCause();
+            }
         }
 
         return buildResponse(
@@ -155,118 +162,78 @@ public class GlobalExceptionHandler {
     }
 
 
-    // 400 - Invalid task status
-    @ExceptionHandler(InvalidTaskStatusException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidStatus(
-            InvalidTaskStatusException ex,
+    // Handler 5
+    // Path variable and query parameter validation
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameterValidation(
+            HandlerMethodValidationException ex,
             HttpServletRequest request) {
 
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                STATUS_MESSAGE,
-                request
-        );
-    }
+        if (ex.getStatusCode().is5xxServerError()) {
 
+            log.error("Return value validation failed: "
+                    + request.getRequestURI(), ex);
 
-    // 400 - Malformed JSON or invalid request body
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidBody(
-            HttpMessageNotReadableException ex,
-            HttpServletRequest request) {
-
-        Throwable cause = ex;
-
-        while (cause != null) {
-
-            if (cause instanceof InvalidTaskStatusException) {
-
-                return buildResponse(
-                        HttpStatus.BAD_REQUEST,
-                        STATUS_MESSAGE,
-                        request
-                );
-            }
-
-            cause = cause.getCause();
+            return buildResponse(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "An unexpected error occurred",
+                    request
+            );
         }
 
+        log.warn("Parameter validation failed: "
+                + request.getRequestURI(), ex);
+
         return buildResponse(
                 HttpStatus.BAD_REQUEST,
-                "Invalid or malformed request body",
+                "Invalid request parameters",
                 request
         );
     }
 
 
-    // 409 - Database constraint violations
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ErrorResponse> handleDatabaseConflict(
-            DataIntegrityViolationException ex,
-            HttpServletRequest request) {
-
-        log.warn("Database constraint violation at {}",
-                request.getRequestURI());
-
-        return buildResponse(
-                HttpStatus.CONFLICT,
-                "Operation violates a database constraint",
-                request
-        );
-    }
-
-
-    // Remaining framework errors and unexpected errors
+    // Handler 6
+    // Framework errors and unexpected errors
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpectedError(
             Exception ex,
             HttpServletRequest request) {
 
-        if (ex instanceof org.springframework.web.ErrorResponse
-                frameworkError) {
+        if (ex instanceof org.springframework.web.ErrorResponse error) {
 
-            int statusCode =
-                    frameworkError.getStatusCode().value();
+            int code = error.getStatusCode().value();
 
-            HttpStatus status = HttpStatus.resolve(statusCode);
+            if (code >= 500) {
 
-            String error = status != null
-                    ? status.getReasonPhrase()
-                    : "Request failed";
+                log.error("Framework server error: "
+                        + request.getRequestURI(), ex);
 
-            String message = switch (statusCode) {
+            } else {
 
-                case 404 -> "Requested endpoint not found";
-
-                case 405 -> "HTTP method not supported";
-
-                case 415 -> "Content type not supported";
-
-                default -> statusCode >= 500
-                        ? "An unexpected error occurred"
-                        : "Request could not be processed";
-            };
-
-            if (statusCode >= 500) {
-                log.error("Framework error at {}",
-                        request.getRequestURI(), ex);
+                log.warn("Framework request error: "
+                        + request.getRequestURI(), ex);
             }
 
+            HttpStatus status = HttpStatus.resolve(code);
+
             ErrorResponse response = new ErrorResponse(
-                    statusCode,
-                    error,
-                    message,
+                    code,
+                    status != null
+                            ? status.getReasonPhrase()
+                            : "Request failed",
+                    code >= 500
+                            ? "An unexpected error occurred"
+                            : "Request could not be processed",
                     request.getRequestURI()
             );
 
-            return ResponseEntity
-                    .status(statusCode)
-                    .headers(frameworkError.getHeaders())
+            return ResponseEntity.status(code)
+                    .headers(error.getHeaders())
                     .body(response);
         }
 
-        log.error("Unexpected error at {}",
-                request.getRequestURI(), ex);
+        log.error("Unexpected error: "
+                + request.getRequestURI(), ex);
 
         return buildResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
@@ -276,7 +243,7 @@ public class GlobalExceptionHandler {
     }
 
 
-    // Common method to construct error responses
+    // Common error response builder
     private ResponseEntity<ErrorResponse> buildResponse(
             HttpStatus status,
             String message,
