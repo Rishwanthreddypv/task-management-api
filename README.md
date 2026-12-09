@@ -187,7 +187,6 @@ task-management-api/
 |
 |-- postman/
 |   |-- task_management_api.postman_collection.json
-|   |-- task_management_api_demo_due_date.postman_collection.json
 |
 |-- pom.xml
 |-- mvnw
