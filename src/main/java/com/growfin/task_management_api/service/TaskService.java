@@ -5,16 +5,17 @@ import com.growfin.task_management_api.entity.User;
 
 import com.growfin.task_management_api.dto.request.TaskRequest;
 import com.growfin.task_management_api.dto.response.TaskResponse;
+
 import com.growfin.task_management_api.enums.TaskStatus;
+
 import com.growfin.task_management_api.repository.TaskRepository;
-import com.growfin.task_management_api.repository.UserRepository;
 
 import com.growfin.task_management_api.mapper.TaskMapper;
+
 import com.growfin.task_management_api.exception.ResourceNotFoundException;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 
 import java.util.List;
 
@@ -22,30 +23,26 @@ import java.util.List;
 public class TaskService {
 
     private final TaskRepository taskRepository;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final TaskMapper taskMapper;
 
-
-
     public TaskService(TaskRepository taskRepository,
-                       UserRepository userRepository,
+                       UserService userService,
                        TaskMapper taskMapper) {
 
         this.taskRepository = taskRepository;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.taskMapper = taskMapper;
     }
 
     @Transactional
     public TaskResponse createTask(TaskRequest request) {
 
-        User user = findUser(request.getUserId());
+        User user = userService.findUser(request.getUserId());
 
         Task task = taskMapper.toEntity(request, user);
 
         Task savedTask = taskRepository.save(task);
-
-
 
         return taskMapper.toResponse(savedTask);
     }
@@ -57,7 +54,7 @@ public class TaskService {
         List<Task> tasks;
 
         if (userId != null) {
-            findUser(userId);
+            userService.findUser(userId);
         }
 
         if (status != null && userId != null) {
@@ -92,17 +89,16 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskResponse updateTask(Long id, TaskRequest request) {
+    public TaskResponse updateTask(
+            Long id, TaskRequest request) {
 
         Task task = findTask(id);
 
-        User user = findUser(request.getUserId());
+        User user = userService.findUser(request.getUserId());
 
         taskMapper.updateEntity(task, request, user);
 
         Task updatedTask = taskRepository.save(task);
-
-        
 
         return taskMapper.toResponse(updatedTask);
     }
@@ -113,8 +109,6 @@ public class TaskService {
         Task task = findTask(id);
 
         taskRepository.delete(task);
-
-        
     }
 
     private Task findTask(Long id) {
@@ -123,16 +117,6 @@ public class TaskService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Task not found with id: " + id
-                        )
-                );
-    }
-
-    private User findUser(Long id) {
-
-        return userRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "User not found with id: " + id
                         )
                 );
     }

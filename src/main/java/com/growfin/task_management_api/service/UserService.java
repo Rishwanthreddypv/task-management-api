@@ -1,18 +1,21 @@
 package com.growfin.task_management_api.service;
 
 import com.growfin.task_management_api.entity.User;
+
 import com.growfin.task_management_api.dto.request.UserRequest;
 import com.growfin.task_management_api.dto.response.UserResponse;
+
 import com.growfin.task_management_api.repository.UserRepository;
 import com.growfin.task_management_api.repository.TaskRepository;
+
 import com.growfin.task_management_api.mapper.UserMapper;
+
 import com.growfin.task_management_api.exception.ResourceNotFoundException;
 import com.growfin.task_management_api.exception.DuplicateEmailException;
 import com.growfin.task_management_api.exception.ConflictException;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 
 import java.util.List;
 
@@ -22,8 +25,6 @@ public class UserService {
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
     private final UserMapper userMapper;
-
-  
 
     public UserService(UserRepository userRepository,
                        TaskRepository taskRepository,
@@ -38,7 +39,7 @@ public class UserService {
     public UserResponse createUser(UserRequest request) {
 
         if (userRepository.existsByEmailIgnoreCase(
-        request.getEmail().trim())) { 
+                request.getEmail().trim())) {
 
             throw new DuplicateEmailException(
                     "Email already exists"
@@ -48,8 +49,6 @@ public class UserService {
         User user = userMapper.toEntity(request);
 
         User savedUser = userRepository.save(user);
-
-        
 
         return userMapper.toResponse(savedUser);
     }
@@ -72,23 +71,22 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponse updateUser(Long id, UserRequest request) {
+    public UserResponse updateUser(
+            Long id, UserRequest request) {
 
         User user = findUser(id);
 
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(
-        request.getEmail().trim(), id)) { 
+                request.getEmail().trim(), id)) {
 
             throw new DuplicateEmailException(
-                    "Email already belongs to another user"
+                    "Email already exists"
             );
         }
 
         userMapper.updateEntity(user, request);
 
         User updatedUser = userRepository.save(user);
-
-
 
         return userMapper.toResponse(updatedUser);
     }
@@ -106,11 +104,10 @@ public class UserService {
         }
 
         userRepository.delete(user);
-
-
     }
 
-    private User findUser(Long id) {
+    @Transactional(readOnly = true)
+    public User findUser(Long id) {
 
         return userRepository.findById(id)
                 .orElseThrow(() ->

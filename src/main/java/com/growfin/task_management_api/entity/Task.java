@@ -1,10 +1,24 @@
 package com.growfin.task_management_api.entity;
 
 import com.growfin.task_management_api.enums.TaskStatus;
+
 import jakarta.persistence.*;
+
+import java.time.LocalDate;
+
 @Entity
 @Table(
-    name = "tasks"
+    name = "tasks",
+    indexes = {
+        @Index(
+            name = "idx_tasks_user_id",
+            columnList = "user_id"
+        ),
+        @Index(
+            name = "idx_tasks_status",
+            columnList = "status"
+        )
+    }
 )
 public class Task {
 
@@ -22,6 +36,9 @@ public class Task {
     @Column(nullable = false, length = 20)
     private TaskStatus status = TaskStatus.PENDING;
 
+    @Column(name = "due_date", nullable = false)
+    private LocalDate dueDate;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
@@ -30,11 +47,13 @@ public class Task {
     }
 
     public Task(String title, String description,
-                TaskStatus status, User user) {
+                TaskStatus status, LocalDate dueDate,
+                User user) {
 
         this.title = title;
         this.description = description;
         this.status = status;
+        this.dueDate = dueDate;
         this.user = user;
     }
 
@@ -68,6 +87,14 @@ public class Task {
 
     public void setStatus(TaskStatus status) {
         this.status = status;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
     }
 
     public User getUser() {
