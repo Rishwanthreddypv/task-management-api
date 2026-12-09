@@ -7,6 +7,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
+
 public class TaskRequest {
 
     @NotBlank(message = "Title is required")
@@ -17,6 +19,9 @@ public class TaskRequest {
     private String description;
 
     private TaskStatus status = TaskStatus.PENDING;
+
+    @NotNull(message = "Due date is required")
+    private LocalDate dueDate;
 
     @NotNull(message = "User ID is required")
     @Positive(message = "User ID must be positive")
@@ -47,6 +52,14 @@ public class TaskRequest {
 
     public void setStatus(TaskStatus status) {
         this.status = status;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
     }
 
     public Long getUserId() {
