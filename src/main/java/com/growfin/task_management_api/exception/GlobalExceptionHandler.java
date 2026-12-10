@@ -162,36 +162,67 @@ public class GlobalExceptionHandler {
     }
 
 
-    // Handler 5
-    // Path variable and query parameter validation
-    @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<ErrorResponse> handleParameterValidation(
-            HandlerMethodValidationException ex,
-            HttpServletRequest request) {
+// Handler 5
+// Handles method parameter validation, including
+// path variables, query parameters and nested DTO fields.
 
-        if (ex.getStatusCode().is5xxServerError()) {
+@ExceptionHandler(HandlerMethodValidationException.class)
+public ResponseEntity<ErrorResponse> handleParameterValidation(
+        HandlerMethodValidationException ex,
+        HttpServletRequest request) {
 
-            log.error("Return value validation failed: "
-                    + request.getRequestURI(), ex);
+    // Return-value validation failure is a server-side error.
+    if (ex.getStatusCode().is5xxServerError()) {
 
-            return buildResponse(
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "An unexpected error occurred",
-                    request
-            );
-        }
-
-        log.warn("Parameter validation failed: "
+        log.error("Return value validation failed: "
                 + request.getRequestURI(), ex);
 
         return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                "Invalid request parameters",
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected error occurred",
                 request
         );
     }
 
+    log.warn("Parameter validation failed: "
+            + request.getRequestURI(), ex);
 
+    // Collect validation errors from nested DTO objects.
+    Map<String, String> errors = new HashMap<>();
+
+    ex.getBeanResults().forEach(result ->
+            result.getFieldErrors().forEach(error ->
+                    errors.put(
+                            error.getField(),
+                            error.getDefaultMessage()
+                    )
+            )
+    );
+
+    // If the request body contains invalid fields,
+    // return the same field-level error format as Handler 3.
+    if (!errors.isEmpty()) {
+
+        ErrorResponse response = new ErrorResponse(
+                400,
+                "Bad Request",
+                "Validation failed",
+                request.getRequestURI()
+        );
+
+        response.setFieldErrors(errors);
+
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    // Preserve existing behaviour for invalid path
+    // variables and query parameters.
+    return buildResponse(
+            HttpStatus.BAD_REQUEST,
+            "Invalid request parameters",
+            request
+    );
+}
     // Handler 6
     // Framework errors and unexpected errors
     @ExceptionHandler(Exception.class)
