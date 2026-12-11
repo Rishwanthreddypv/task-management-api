@@ -1,0 +1,31 @@
+name: Pull Request Validation
+
+on:
+  workflow_call:
+
+jobs:
+  validate-pr:
+    name: Validate PR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate PR title and description
+
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+
+        run: |
+          pattern='^(feat|fix|test|docs|refactor|ci|build|chore)(\([a-zA-Z0-9_/-]+\))?: .+'
+
+          if ! [[ "$PR_TITLE" =~ $pattern ]]; then
+            echo "Invalid PR title"
+            exit 1
+          fi
+
+          if [[ -z "${PR_BODY//[[:space:]]/}" ]]; then
+            echo "PR description cannot be empty"
+            exit 1
+          fi
+
+          echo "PR check passed"

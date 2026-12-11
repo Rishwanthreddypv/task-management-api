@@ -1,0 +1,42 @@
+name: Commit Validation
+
+on:
+  workflow_call:
+
+jobs:
+  validate-commit:
+    name: Validate Commit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Validate commit messages
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+
+        run: |
+          pattern='^(feat|fix|test|docs|refactor|ci|build|chore)(\([a-zA-Z0-9_/-]+\))?: .+'
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            commits=$(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")
+          else
+            commits=$(git log -1 --no-merges --format=%H)
+          fi
+
+          for commit in $commits; do
+            message=$(git log -1 --format=%s "$commit")
+
+            echo "Checking: $message"
+
+            if ! [[ "$message" =~ $pattern ]]; then
+              echo "Invalid commit message"
+              exit 1
+            fi
+          done
+
+          echo "Commit check passed"
