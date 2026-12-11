@@ -1,0 +1,51 @@
+name: SonarQube Analysis
+
+on:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
+
+jobs:
+  analyze:
+    name: Quality Gate
+
+    runs-on: [self-hosted, Windows, X64]
+
+    timeout-minutes: 15
+
+    steps:
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+        with:
+          fetch-depth: 0
+
+      - name: Verify Java
+        shell: powershell
+        run: java -version
+
+      - name: Download build output
+        uses: actions/download-artifact@v4
+
+        with:
+          name: build-output
+          path: target/
+
+      - name: SonarQube analysis and Quality Gate
+        shell: powershell
+
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+
+        run: |
+          .\mvnw.cmd -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar `
+            "-Dsonar.projectKey=$env:SONAR_PROJECT_KEY" `
+            "-Dsonar.host.url=$env:SONAR_HOST_URL" `
+            "-Dsonar.sources=src/main/java" `
+            "-Dsonar.tests=src/test/java" `
+            "-Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml" `
+            "-Dsonar.qualitygate.wait=true"
