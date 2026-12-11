@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-public class UserService {
+public class UserService implements UserLookup {
 
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
@@ -106,6 +106,7 @@ public class UserService {
         userRepository.delete(user);
     }
 
+    @Override
     @Transactional(readOnly = true)
     public User findUser(Long id) {
 
