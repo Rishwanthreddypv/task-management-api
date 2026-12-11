@@ -17,18 +17,7 @@ public class TaskMapper {
 
         Task task = new Task();
 
-        task.setTitle(request.getTitle());
-        task.setDescription(request.getDescription());
-
-        task.setStatus(
-                request.getStatus() != null
-                        ? request.getStatus()
-                        : TaskStatus.PENDING
-        );
-
-        task.setDueDate(request.getDueDate());
-
-        task.setUser(user);
+        updateEntity(task, request, user);
 
         return task;
     }

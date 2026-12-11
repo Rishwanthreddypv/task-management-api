@@ -9,6 +9,7 @@ import com.growfin.task_management_api.dto.response.TaskResponse;
 import com.growfin.task_management_api.enums.TaskStatus;
 
 import com.growfin.task_management_api.repository.TaskRepository;
+import com.growfin.task_management_api.query.TaskQuery;
 
 import com.growfin.task_management_api.mapper.TaskMapper;
 
@@ -23,22 +24,22 @@ import java.util.List;
 public class TaskService {
 
     private final TaskRepository taskRepository;
-    private final UserService userService;
+    private final UserLookup userLookup;
     private final TaskMapper taskMapper;
 
     public TaskService(TaskRepository taskRepository,
-                       UserService userService,
+                       UserLookup userLookup,
                        TaskMapper taskMapper) {
 
         this.taskRepository = taskRepository;
-        this.userService = userService;
+        this.userLookup = userLookup;
         this.taskMapper = taskMapper;
     }
 
     @Transactional
     public TaskResponse createTask(TaskRequest request) {
 
-        User user = userService.findUser(request.getUserId());
+        User user = userLookup.findUser(request.getUserId());
 
         Task task = taskMapper.toEntity(request, user);
 
@@ -51,29 +52,12 @@ public class TaskService {
     public List<TaskResponse> getAllTasks(
             TaskStatus status, Long userId) {
 
-        List<Task> tasks;
-
         if (userId != null) {
-            userService.findUser(userId);
+            userLookup.findUser(userId);
         }
 
-        if (status != null && userId != null) {
-
-            tasks = taskRepository
-                    .findByStatusAndUser_Id(status, userId);
-
-        } else if (status != null) {
-
-            tasks = taskRepository.findByStatus(status);
-
-        } else if (userId != null) {
-
-            tasks = taskRepository.findByUser_Id(userId);
-
-        } else {
-
-            tasks = taskRepository.findAll();
-        }
+        List<Task> tasks = new TaskQuery(status, userId)
+                .execute(taskRepository);
 
         return tasks.stream()
                 .map(taskMapper::toResponse)
@@ -94,7 +78,7 @@ public class TaskService {
 
         Task task = findTask(id);
 
-        User user = userService.findUser(request.getUserId());
+        User user = userLookup.findUser(request.getUserId());
 
         taskMapper.updateEntity(task, request, user);
 

@@ -23,7 +23,7 @@ class TaskServiceTest {
     @Mock
     private TaskRepository taskRepository;
     @Mock
-    private UserService userService;
+    private UserLookup userLookup;
     @Mock
     private TaskMapper taskMapper;
     @InjectMocks
@@ -74,13 +74,13 @@ class TaskServiceTest {
     // Test 001: Create Task With Existing User Should Return Task.
     @Test
     void createTask_WithExistingUser_ShouldReturnTask() {
-        when(userService.findUser(1L)).thenReturn(user);
+        when(userLookup.findUser(1L)).thenReturn(user);
         when(taskMapper.toEntity(request, user)).thenReturn(task);
         when(taskRepository.save(task)).thenReturn(savedTask);
         when(taskMapper.toResponse(savedTask)).thenReturn(expectedResponse);
         TaskResponse result = taskService.createTask(request);
         assertSame(expectedResponse, result);
-        verify(userService).findUser(1L);
+        verify(userLookup).findUser(1L);
         verify(taskMapper).toEntity(request, user);
         verify(taskRepository).save(task);
         verify(taskMapper).toResponse(savedTask);
@@ -90,7 +90,7 @@ class TaskServiceTest {
     @Test
     void createTask_WithNonexistentUser_ShouldThrowException() {
         request.setUserId(999L);
-        when(userService.findUser(999L)).thenThrow(new ResourceNotFoundException("User not found with id: 999"));
+        when(userLookup.findUser(999L)).thenThrow(new ResourceNotFoundException("User not found with id: 999"));
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.createTask(request)
@@ -99,7 +99,7 @@ class TaskServiceTest {
                 "User not found with id: 999",
                 exception.getMessage()
         );
-        verify(userService).findUser(999L);
+        verify(userLookup).findUser(999L);
         verify(taskRepository, never()).save(any());
         verifyNoInteractions(taskMapper);
     }
@@ -115,7 +115,7 @@ class TaskServiceTest {
         assertSame(expectedResponse, result.get(0));
         verify(taskRepository).findAll();
         verify(taskMapper).toResponse(savedTask);
-        verifyNoInteractions(userService);
+        verifyNoInteractions(userLookup);
         verifyNoMoreInteractions(taskRepository);
     }
 
@@ -130,21 +130,21 @@ class TaskServiceTest {
         assertSame(expectedResponse, result.get(0));
         verify(taskRepository).findByStatus(TaskStatus.PENDING);
         verify(taskMapper).toResponse(savedTask);
-        verifyNoInteractions(userService);
+        verifyNoInteractions(userLookup);
         verifyNoMoreInteractions(taskRepository);
     }
 
     // Test 005: Get All Tasks With User Id Should Return User Tasks.
     @Test
     void getAllTasks_WithUserId_ShouldReturnUserTasks() {
-        when(userService.findUser(1L)).thenReturn(user);
+        when(userLookup.findUser(1L)).thenReturn(user);
         when(taskRepository.findByUser_Id(1L)).thenReturn(List.of(savedTask));
         when(taskMapper.toResponse(savedTask)).thenReturn(expectedResponse);
         List<TaskResponse> result =
                 taskService.getAllTasks(null, 1L);
         assertEquals(1, result.size());
         assertSame(expectedResponse, result.get(0));
-        verify(userService).findUser(1L);
+        verify(userLookup).findUser(1L);
         verify(taskRepository).findByUser_Id(1L);
         verify(taskMapper).toResponse(savedTask);
         verifyNoMoreInteractions(taskRepository);
@@ -153,7 +153,7 @@ class TaskServiceTest {
     // Test 006: Get All Tasks With Both Filters Should Return Matching Tasks.
     @Test
     void getAllTasks_WithBothFilters_ShouldReturnMatchingTasks() {
-        when(userService.findUser(1L)).thenReturn(user);
+        when(userLookup.findUser(1L)).thenReturn(user);
         when(taskRepository.findByStatusAndUser_Id(
                 TaskStatus.PENDING, 1L
         )).thenReturn(List.of(savedTask));
@@ -162,7 +162,7 @@ class TaskServiceTest {
                 taskService.getAllTasks(TaskStatus.PENDING, 1L);
         assertEquals(1, result.size());
         assertSame(expectedResponse, result.get(0));
-        verify(userService).findUser(1L);
+        verify(userLookup).findUser(1L);
         verify(taskRepository).findByStatusAndUser_Id(TaskStatus.PENDING, 1L);
         verify(taskMapper).toResponse(savedTask);
         verifyNoMoreInteractions(taskRepository);
@@ -171,7 +171,7 @@ class TaskServiceTest {
     // Test 007: Get All Tasks When No Tasks Match Should Return Empty List.
     @Test
     void getAllTasks_WhenNoTasksMatch_ShouldReturnEmptyList() {
-        when(userService.findUser(1L)).thenReturn(user);
+        when(userLookup.findUser(1L)).thenReturn(user);
         when(taskRepository.findByStatusAndUser_Id(
                 TaskStatus.COMPLETED, 1L
         )).thenReturn(List.of());
@@ -179,7 +179,7 @@ class TaskServiceTest {
                 taskService.getAllTasks(TaskStatus.COMPLETED, 1L);
         assertNotNull(result);
         assertTrue(result.isEmpty());
-        verify(userService).findUser(1L);
+        verify(userLookup).findUser(1L);
         verify(taskRepository).findByStatusAndUser_Id(TaskStatus.COMPLETED, 1L);
         verifyNoInteractions(taskMapper);
         verifyNoMoreInteractions(taskRepository);
@@ -188,7 +188,7 @@ class TaskServiceTest {
     // Test 008: Get All Tasks With Nonexistent User Should Throw Exception.
     @Test
     void getAllTasks_WithNonexistentUser_ShouldThrowException() {
-        when(userService.findUser(999L)).thenThrow(new ResourceNotFoundException("User not found with id: 999"));
+        when(userLookup.findUser(999L)).thenThrow(new ResourceNotFoundException("User not found with id: 999"));
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.getAllTasks(null, 999L)
@@ -197,7 +197,7 @@ class TaskServiceTest {
                 "User not found with id: 999",
                 exception.getMessage()
         );
-        verify(userService).findUser(999L);
+        verify(userLookup).findUser(999L);
         verifyNoInteractions(taskRepository);
         verifyNoInteractions(taskMapper);
     }
@@ -211,7 +211,7 @@ class TaskServiceTest {
         assertSame(expectedResponse, result);
         verify(taskRepository).findById(10L);
         verify(taskMapper).toResponse(savedTask);
-        verifyNoInteractions(userService);
+        verifyNoInteractions(userLookup);
     }
 
     // Test 010: Get Task By Id With Nonexistent Id Should Throw Exception.
@@ -228,7 +228,7 @@ class TaskServiceTest {
         );
         verify(taskRepository).findById(999L);
         verifyNoInteractions(taskMapper);
-        verifyNoInteractions(userService);
+        verifyNoInteractions(userLookup);
     }
 
     // Test 011: Update Task With Nonexistent Task Should Throw Exception.
@@ -245,7 +245,7 @@ class TaskServiceTest {
         );
         verify(taskRepository).findById(999L);
         verify(taskRepository, never()).save(any());
-        verifyNoInteractions(userService);
+        verifyNoInteractions(userLookup);
         verifyNoInteractions(taskMapper);
     }
 
@@ -254,7 +254,7 @@ class TaskServiceTest {
     void updateTask_WithNonexistentUser_ShouldThrowException() {
         request.setUserId(999L);
         when(taskRepository.findById(10L)).thenReturn(Optional.of(savedTask));
-        when(userService.findUser(999L)).thenThrow(new ResourceNotFoundException("User not found with id: 999"));
+        when(userLookup.findUser(999L)).thenThrow(new ResourceNotFoundException("User not found with id: 999"));
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.updateTask(10L, request)
@@ -264,7 +264,7 @@ class TaskServiceTest {
                 exception.getMessage()
         );
         verify(taskRepository).findById(10L);
-        verify(userService).findUser(999L);
+        verify(userLookup).findUser(999L);
         verify(taskRepository, never()).save(any());
         verifyNoInteractions(taskMapper);
     }
@@ -299,7 +299,7 @@ class TaskServiceTest {
                 2L
         );
         when(taskRepository.findById(10L)).thenReturn(Optional.of(savedTask));
-        when(userService.findUser(2L)).thenReturn(newUser);
+        when(userLookup.findUser(2L)).thenReturn(newUser);
         when(taskRepository.save(savedTask)).thenReturn(reassignedTask);
         when(taskMapper.toResponse(reassignedTask)).thenReturn(reassignedResponse);
         TaskResponse result =
@@ -308,8 +308,8 @@ class TaskServiceTest {
         assertEquals(2L, result.getUserId());
         assertEquals(newDueDate, result.getDueDate());
         verify(taskRepository).findById(10L);
-        verify(userService).findUser(2L);
-        verify(userService, never()).findUser(1L);
+        verify(userLookup).findUser(2L);
+        verify(userLookup, never()).findUser(1L);
         verify(taskMapper).updateEntity(savedTask, request, newUser);
         verify(taskRepository).save(savedTask);
         verify(taskMapper).toResponse(reassignedTask);
@@ -324,7 +324,7 @@ class TaskServiceTest {
         verify(taskRepository).delete(savedTask);
         verifyNoMoreInteractions(taskRepository);
         verifyNoInteractions(taskMapper);
-        verifyNoInteractions(userService);
+        verifyNoInteractions(userLookup);
     }
 
     // Test 015: Delete Task With Nonexistent Id Should Throw Exception.
@@ -342,6 +342,6 @@ class TaskServiceTest {
         verify(taskRepository).findById(999L);
         verify(taskRepository, never()).delete(any());
         verifyNoInteractions(taskMapper);
-        verifyNoInteractions(userService);
+        verifyNoInteractions(userLookup);
     }
 }
