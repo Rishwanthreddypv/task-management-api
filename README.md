@@ -2,7 +2,11 @@
 
 A RESTful Task Management API built using Spring Boot and PostgreSQL. The application provides user management, task management, task assignment and filtering capabilities.
 
-The project follows a layered architecture with separation of concerns, dependency injection, DTO-based communication, centralized exception handling, input validation and transaction management.
+The project follows a layered monolithic architecture with SOLID-oriented refactoring, DTO mapping, centralized exception handling, validation and transaction management. It includes automated tests, mandatory JaCoCo coverage checks, modular GitHub Actions CI/CD, local SonarQube analysis and deployment to Render.
+
+**Repository:** [task-management-api](https://github.com/Rishwanthreddypv/task-management-api)
+
+**Final verification (11 December 2026):** 137 test executions, 100% line, branch and instruction coverage, and successful automated deployment, as confirmed during project development. See GitHub Actions for the latest run.
 
 ## 1. Features
 
@@ -50,13 +54,17 @@ The project follows a layered architecture with separation of concerns, dependen
 - Database indexing and referential integrity.
 - Java Streams and Optional.
 - Postman API testing.
+- JUnit, Mockito, Spring MVC, JPA and full integration tests.
+- Query Object pattern and focused user lookup interface.
+- JaCoCo coverage enforcement, SonarQube Quality Gate and Docker-based deployment.
+- Six modular GitHub Actions workflow files.
 
 ## 2. Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Java | Programming language |
-| Spring Boot | Application framework |
+| Java 27 | Programming language |
+| Spring Boot 4.2.0 | Application framework |
 | Spring Web | REST API development |
 | Spring Data JPA | Database access |
 | Hibernate | Object-relational mapping |
@@ -68,6 +76,12 @@ The project follows a layered architecture with separation of concerns, dependen
 | Maven | Dependency and build management |
 | Postman | API testing |
 | Git and GitHub | Version control |
+| JUnit / Mockito | Automated testing |
+| JaCoCo 0.8.16 | Coverage measurement and enforcement |
+| GitHub Actions | CI/CD orchestration |
+| SonarQube Community Build | Local code quality analysis |
+| Docker | Containerization |
+| Render | Application and PostgreSQL hosting |
 
 Refer to `pom.xml` for the configured Java, Spring Boot and dependency versions.
 
@@ -101,18 +115,22 @@ flowchart TD
 | Entity | Represents database tables |
 | DTO | Defines API request and response structures |
 | Mapper | Converts entities and DTOs |
+| Query | Encapsulates task filter criteria and repository query selection |
 | Exception | Handles application errors centrally |
 
 ### Service Dependencies
 
-TaskService delegates user retrieval and validation to UserService instead of directly accessing UserRepository.
+TaskService depends on the focused `UserLookup` interface, implemented by UserService, rather than the concrete service. `TaskQuery` encapsulates selection of the repository query for optional filters.
 
 ```mermaid
 flowchart TD
     UC[UserController] --> US[UserService]
     UC --> TS[TaskService]
     TC[TaskController] --> TS
-    TS --> US
+    TS --> UL[UserLookup interface]
+    UL --> US
+    TS --> TQ[TaskQuery]
+    TQ --> TR
     US --> UR[UserRepository]
     TS --> TR[TaskRepository]
     US -->|Assigned task deletion check| TR
@@ -120,7 +138,7 @@ flowchart TD
     TR --> DB
 ```
 
-TaskService invokes `UserService.findUser()` when creating tasks, updating tasks or filtering tasks by user ID.
+TaskService invokes `UserLookup.findUser()` when creating tasks, updating tasks or filtering tasks by user ID.
 
 UserService retains access to TaskRepository to verify whether a user has assigned tasks before deletion.
 
@@ -142,6 +160,10 @@ task-management-api/
 |   |   |       |-- service/
 |   |   |       |   |-- UserService.java
 |   |   |       |   |-- TaskService.java
+|   |   |       |   |-- UserLookup.java
+|   |   |       |
+|   |   |       |-- query/
+|   |   |       |   |-- TaskQuery.java
 |   |   |       |
 |   |   |       |-- repository/
 |   |   |       |   |-- UserRepository.java
@@ -180,7 +202,9 @@ task-management-api/
 |   |   |-- resources/
 |   |       |-- application.properties
 |   |
-|   |-- test/
+|   |-- test/                       # 14 Java test classes
+|       |-- java/
+|       |-- resources/application-test.properties
 |
 |-- database/
 |   |-- email_unique_index.sql
@@ -188,6 +212,15 @@ task-management-api/
 |-- postman/
 |   |-- task_management_api.postman_collection.json
 |
+|-- .github/workflows/
+|   |-- ci.yml
+|   |-- commit-check.yml
+|   |-- pr-check.yml
+|   |-- coverage.yml
+|   |-- sonarqube.yml
+|   |-- deploy.yml
+|-- Dockerfile
+|-- .dockerignore
 |-- pom.xml
 |-- mvnw
 |-- mvnw.cmd
@@ -325,11 +358,11 @@ Ensure the following software is installed:
 ### Step 1: Clone the Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Rishwanthreddypv/task-management-api.git
 cd task-management-api
 ```
 
-Replace `<repository-url>` with the actual GitHub repository URL.
+Use a separate database for automated tests; never point the test profile at the application database.
 
 ### Step 2: Create the Database
 
@@ -337,6 +370,7 @@ Execute the following SQL command in PostgreSQL:
 
 ```sql
 CREATE DATABASE task_management_db;
+CREATE DATABASE task_management_test_db;
 ```
 
 ### Step 3: Configure Environment Variables
@@ -434,6 +468,8 @@ Choose appropriate due dates for existing records instead of using the example v
 For a fresh database, Hibernate can create the tables using the entity definitions.
 
 ### Step 6: Build the Application
+
+Configure the test database environment variables as described in Section 22 before building with tests. The example development database name is `task_management_db`; if your existing database is named `tast_management_db`, use that actual name in the development datasource URL. Do not rename or recreate an existing development database merely to match this example.
 
 Windows:
 
@@ -924,7 +960,7 @@ It covers:
 - Business conflicts.
 - Cleanup operations.
 
-The automated collection must include valid due dates in existing task creation and update requests to remain compatible with the latest API.
+Ensure the automated collection includes valid due dates in task creation and update requests. Use only disposable demo records when running requests against the deployed application.
 
 ### Hardcoded Demonstration Collection
 
@@ -1039,23 +1075,19 @@ git commit -m "feat: add mandatory due date to tasks"
 git push -u origin feature/task-due-date
 ```
 
-Pull requests are reviewed before merging into the main branch.
+Pull requests must satisfy the configured required automated checks before merging into the main branch. Human approval is not mandatory in this solo-project configuration.
 
 ## 20. Current Scope and Future Enhancements
 
-The current implementation focuses on core REST API development, relational database design, service-layer architecture, validation and error handling.
+The current implementation includes the REST API, relational database design, validation, SOLID refactoring, automated testing, modular CI/CD and a working Render deployment. It is a training/demo API without authentication or authorization; do not store real or confidential user data.
 
 Potential future enhancements include:
 
-- Unit and integration testing.
 - Authentication and authorization using Spring Security.
 - Pagination and sorting.
 - Swagger/OpenAPI documentation.
 - Automated database migrations.
-- CI/CD integration.
-- SonarQube code quality analysis.
 - React frontend integration.
-- Production deployment.
 
 These enhancements are outside the scope of the current implementation.
 
@@ -1065,7 +1097,195 @@ The Task Management API demonstrates the implementation of a structured backend 
 
 It includes RESTful CRUD operations, relational entity mapping, mandatory task due dates, task filtering, service-to-service communication, transaction management, DTO mapping, input validation and centralized exception handling.
 
-The application is designed to be simple, maintainable, extensible and suitable for learning enterprise backend development practices.
+The application is designed to be simple, maintainable, extensible and suitable for learning enterprise backend development practices. The final implementation adds 137 automated test executions, enforced 100% JaCoCo coverage, modular CI/CD, local SonarQube and automated Render deployment.
+
+
+## 22. Automated Testing and Coverage
+
+The final test suite contains 14 Java test classes, 116 numbered Java test methods and 137 test executions (including parameterized cases). The four query tests added during SOLID refactoring are numbered 113–116.
+
+| Test category | Test classes |
+|---|---|
+| Service | TaskServiceTest, UserServiceTest |
+| Controller | TaskControllerTest, UserControllerTest |
+| Repository | TaskRepositoryTest, UserRepositoryTest |
+| Mapper | TaskMapperTest, UserMapperTest |
+| DTO and enum | TaskResponseTest, TaskStatusTest |
+| Exception handling | GlobalExceptionHandlerTest |
+| Query object | TaskQueryTest |
+| Application context | TaskManagementApiApplicationTests |
+| End-to-end integration | TaskManagementIntegrationTest |
+
+JUnit and Mockito cover business logic and repository delegation; Spring test slices and full integration tests cover HTTP and persistence behavior. The PostgreSQL test database is separate from development and Render databases.
+
+### Local test setup (Windows PowerShell)
+
+Ensure PostgreSQL is running on port 5433 and `task_management_test_db` exists. Create it once if necessary. Remove inherited production datasource overrides before running tests.
+
+```powershell
+Remove-Item Env:SPRING_DATASOURCE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:SPRING_DATASOURCE_USERNAME -ErrorAction SilentlyContinue
+Remove-Item Env:SPRING_DATASOURCE_PASSWORD -ErrorAction SilentlyContinue
+Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
+$env:TEST_DB_USERNAME = "postgres"
+$env:TEST_DB_PASSWORD = Read-Host "Enter local PostgreSQL password"
+$env:TEST_DB_PORT = "5433"
+.\mvnw.cmd clean verify
+```
+
+Use your actual local username and password. These PowerShell variables are session-specific. On Linux/macOS, export the equivalent variables and execute `bash mvnw -B clean verify`.
+
+The test profile uses `spring.jpa.hibernate.ddl-auto=create-drop`. **Never configure it to use a development or deployed database.**
+
+### Coverage requirements
+
+| Metric | Minimum enforced by POM | Final reported result |
+|---|---:|---:|
+| Line coverage | 100% | 100% |
+| Branch coverage | 100% | 100% |
+| Instruction coverage | 100% | 100% |
+
+JaCoCo runs during Maven verification; the build fails if any configured coverage threshold is unmet. Reports:
+
+- `target/surefire-reports/` — test execution reports
+- `target/site/jacoco/index.html` — HTML coverage report
+- `target/site/jacoco/jacoco.xml` — coverage input for SonarQube
+
+Final reported execution count: 137 tests. See the latest CI run for authoritative results.
+
+The accompanying Excel test catalog maps test IDs 001–116 to their source files, method names and descriptions.
+
+## 23. SOLID Principles and Design Patterns
+
+| Principle | Application |
+|---|---|
+| SRP | TaskQuery handles filter selection; services orchestrate business logic; mappers handle conversion. |
+| OCP | Filtering changes are localized in TaskQuery. Adding new criteria still requires extending or modifying its logic; no claim of complete OCP compliance is made. |
+| LSP | UserLookup implementations should preserve the existing user retrieval and missing-user exception contract. No artificial inheritance hierarchy is introduced. |
+| ISP | TaskService consumes only UserLookup.findUser rather than all user-management methods. |
+| DIP | TaskService depends on the UserLookup abstraction; Spring injects UserService. |
+
+### Design patterns
+
+| Pattern / technique | Implementation |
+|---|---|
+| Repository | Spring Data JPA UserRepository and TaskRepository |
+| Query Object | TaskQuery stores status and user ID criteria and selects one of four existing repository queries |
+| Mapper | UserMapper and TaskMapper; TaskMapper.toEntity reuses updateEntity |
+| MVC | Spring MVC REST request handling |
+| Dependency injection | Constructor injection of collaborators |
+| Proxy | Spring transaction interception |
+| Singleton scope | Default Spring-managed bean scope; not a manually implemented GoF singleton |
+
+No new Maven dependencies, API contracts or database schema changes were required for the refactor.
+
+## 24. Modular CI/CD Pipeline
+
+GitHub Actions replaces a separate Jenkins installation in this implementation. Five reusable workflows are coordinated by `ci.yml`.
+
+| Workflow | Responsibility |
+|---|---|
+| ci.yml | Triggers, job dependencies and main-branch conditions |
+| commit-check.yml | Conventional commit message validation |
+| pr-check.yml | Conventional PR title and nonempty description validation |
+| coverage.yml | Java 27, PostgreSQL 18 service, Maven verify, reports and build artifacts |
+| sonarqube.yml | Self-hosted Windows runner, local SonarQube scanner and Quality Gate |
+| deploy.yml | Render deployment and exact commit verification |
+
+```mermaid
+flowchart TD
+    A[Push to main / PR / manual run] --> B[Commit validation]
+    A --> C[PR validation on PR events]
+    B --> D[Build, tests and JaCoCo]
+    C --> D
+    D --> E{Successful build on main, not PR?}
+    E -->|No| F[Finish without deployment]
+    E -->|Yes| G[Local SonarQube Quality Gate]
+    G -->|Pass| H[Render deploy exact commit SHA]
+    G -->|Fail| I[Deployment blocked]
+    H --> J[Poll status and verify deployed SHA]
+```
+
+The coverage workflow creates its own disposable PostgreSQL service and uploads `test-reports` and `build-output` artifacts. SonarQube downloads the build output in the same workflow run and imports the JaCoCo XML report. Deployment is allowed only after the build and Quality Gate succeed on `main`; the deployment script checks that the live commit equals `GITHUB_SHA`.
+
+### Required PR checks
+
+Configure main-branch protection with the actual reported reusable workflow check names:
+
+- `Commit Check / Validate Commit`
+- `PR Check / Validate PR`
+- `Build, Test and Coverage / Verify Coverage`
+
+Require the branch to be up to date before merging. Preserve protection against force pushes and deletion. SonarQube and deployment run after merge, so they are not required PR checks.
+
+### GitHub Actions settings
+
+| Type | Name | Purpose |
+|---|---|---|
+| Secret | SONAR_TOKEN | Local scanner authentication |
+| Secret | RENDER_API_KEY | Render API authentication |
+| Variable | SONAR_HOST_URL | Local server URL, normally http://localhost:9000 |
+| Variable | SONAR_PROJECT_KEY | SonarQube project key |
+| Variable | RENDER_SERVICE_ID | Render web service identifier |
+
+Never commit tokens, real database passwords or private credentials.
+
+## 25. Local SonarQube and Runner Startup
+
+The deployment-gating SonarQube analysis runs on the local Windows self-hosted runner, not on SonarQube Cloud. A separate Cloud automatic analysis, if enabled, is independent and does not control deployment.
+
+After a laptop restart:
+
+1. Open Docker Desktop and wait until its engine is ready.
+2. List existing containers and start the existing SonarQube container.
+3. Verify the dashboard at http://localhost:9000.
+4. Start the registered GitHub Actions runner in a separate PowerShell terminal.
+
+```powershell
+docker ps -a
+# Replace sonarqube if your existing container has another name.
+docker start sonarqube
+cd C:\Users\rishw\actions-runner
+.\run.cmd
+```
+
+Keep the runner terminal open unless the runner is already installed and running as a Windows service. Do not create a new SonarQube container or register a new runner after each restart.
+
+The runner should report `Listening for Jobs`. Check its online status in repository Settings > Actions > Runners.
+
+The laptop must be online for the local SonarQube job to finish. The existing deployed application continues to operate independently of the laptop. Local PostgreSQL is needed only for local application development and testing, not for the GitHub-hosted coverage job.
+
+## 26. Docker and Render Deployment
+
+The Dockerfile uses a multi-stage Java 27 build and runtime image. Maven builds the executable JAR; the runtime starts it with `java -jar`. The CI pipeline verifies tests before requesting deployment.
+
+The Render web service uses the Dockerfile and a separate Render PostgreSQL database in the same region. The production profile uses environment-provided credentials and a configurable HTTP port.
+
+| Render environment variable | Value |
+|---|---|
+| SPRING_PROFILES_ACTIVE | prod |
+| SPRING_DATASOURCE_URL | JDBC URL for the Render PostgreSQL database |
+| SPRING_DATASOURCE_USERNAME | Render database username |
+| SPRING_DATASOURCE_PASSWORD | Render database password |
+
+Use the actual Render connection details; do not paste an external connection URL into the password field. Disable Render automatic deploys when using this pipeline, so deployment is controlled by the verified GitHub Actions commit.
+
+For a fresh database, apply `database/email_unique_index.sql` after tables exist and verify the expression index. This manual setup is required for database-level case-insensitive uniqueness; Hibernate's ordinary unique constraint alone is insufficient.
+
+### Deployment verification
+
+- Confirm the CI build and local SonarQube Quality Gate passed.
+- Confirm Render deployment status is live and the deployed commit matches the verified commit.
+- Use the public service URL shown in the Render dashboard as the API base URL.
+- Check `GET /api/users` and `GET /api/tasks` using Postman with disposable demo data.
+
+The exact public Render service URL is not included here because it was not supplied in the README or confirmed in this documentation session.
+
+## 27. Final Project Status
+
+As of 11 December 2026, the developer confirmed successful local coverage verification, PR validation, SOLID refactoring deployment and deployment through the modular CI/CD pipeline. The local SonarQube Quality Gate is the deployment gate. The latest reports and deployed commit can be inspected in GitHub Actions, local SonarQube and Render.
+
+The project is a backend training demonstration, not a hardened public production service. Authentication, authorization, automated schema migrations, pagination, rate limiting and operational monitoring remain possible future enhancements.
 
 ---
 
@@ -1073,4 +1293,4 @@ The application is designed to be simple, maintainable, extensible and suitable 
 
 **Organization:** Growfin
 
-**Purpose:** Backend Development Intern Training — Mini Project 1
+**Purpose:** Backend Development Intern Training — Mini Project 2
