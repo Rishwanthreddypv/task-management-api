@@ -1,0 +1,270 @@
+
+name: Task Management API CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  # JOB 1: Commit message validation
+  commit-check:
+    name: Commit Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Validate commit messages
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          pattern='^(feat|fix|test|docs|refactor|ci|build|chore)(\([a-zA-Z0-9_/-]+\))?: .+'
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            commits=$(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")
+          else
+            commits=$(git log -1 --no-merges --format=%H)
+          fi
+
+          for commit in $commits; do
+            message=$(git log -1 --format=%s "$commit")
+
+            echo "Checking: $message"
+
+            if ! [[ "$message" =~ $pattern ]]; then
+              echo "Invalid commit message"
+              exit 1
+            fi
+          done
+
+          echo "Commit check passed"
+
+
+  # JOB 2: Pull request validation
+  pr-check:
+    name: PR Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Validate PR title and description
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          pattern='^(feat|fix|test|docs|refactor|ci|build|chore)(\([a-zA-Z0-9_/-]+\))?: .+'
+
+          if ! [[ "$PR_TITLE" =~ $pattern ]]; then
+            echo "Invalid PR title"
+            exit 1
+          fi
+
+          if [[ -z "${PR_BODY//[[:space:]]/}" ]]; then
+            echo "PR description cannot be empty"
+            exit 1
+          fi
+
+          echo "PR check passed"
+
+
+  # JOB 3: Build, test and coverage
+  build-and-test:
+    name: Build, Test and Coverage
+    runs-on: ubuntu-latest
+    needs: [commit-check, pr-check]
+
+    if: |
+      always() &&
+      needs.commit-check.result == 'success' &&
+      (needs.pr-check.result == 'success' ||
+       needs.pr-check.result == 'skipped')
+
+    services:
+      postgres:
+        image: postgres:18
+
+        env:
+          POSTGRES_DB: task_management_test_db
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+
+        ports:
+          - 5433:5432
+
+        options: >-
+          --health-cmd "pg_isready -U test_user -d task_management_test_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TEST_DB_USERNAME: test_user
+      TEST_DB_PASSWORD: test_password
+      TEST_DB_PORT: 5433
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Java 27
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+
+      - name: Build and run tests
+        run: bash mvnw -B clean verify
+
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: target/
+
+
+
+  # JOB 4: SonarQube analysis
+  sonarqube:
+    name: SonarQube Check
+
+    runs-on: [self-hosted, Windows, X64]
+
+    needs: build-and-test
+
+    if: |
+      always() &&
+      needs.build-and-test.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request'
+
+    timeout-minutes: 15
+
+    steps:
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Verify Java
+        shell: powershell
+        run: java -version
+
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: target/
+
+      - name: SonarQube analysis and Quality Gate
+        shell: powershell
+
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+
+        run: |
+          .\mvnw.cmd -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar `
+            "-Dsonar.projectKey=$env:SONAR_PROJECT_KEY" `
+            "-Dsonar.host.url=$env:SONAR_HOST_URL" `
+            "-Dsonar.sources=src/main/java" `
+            "-Dsonar.tests=src/test/java" `
+            "-Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml" `
+            "-Dsonar.qualitygate.wait=true"
+  deploy:
+    name: Deploy to Render
+    runs-on: ubuntu-latest
+    needs: [build-and-test, sonarqube]
+
+    if: |
+      always() &&
+      needs.build-and-test.result == 'success' &&
+      needs.sonarqube.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request'
+
+    timeout-minutes: 20
+
+    steps:
+      - name: Trigger Render deployment
+        id: render-deploy
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          response=$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys" \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data "{\"commitId\":\"$GITHUB_SHA\"}")
+
+          deploy_id=$(echo "$response" | jq -er '.id')
+
+          echo "Deployment ID: $deploy_id"
+          echo "Commit: $GITHUB_SHA"
+          echo "deploy_id=$deploy_id" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Render deployment
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          DEPLOY_ID: ${{ steps.render-deploy.outputs.deploy_id }}
+        run: |
+          for attempt in {1..60}; do
+
+            response=$(curl --fail-with-body --silent --show-error \
+              --url "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID" \
+              --header "Authorization: Bearer $RENDER_API_KEY")
+
+            status=$(echo "$response" | jq -er '.status')
+
+            echo "Attempt $attempt: $status"
+
+            case "$status" in
+              live)
+                deployed_commit=$(echo "$response" | jq -er '.commit.id')
+
+                if [ "$deployed_commit" != "$GITHUB_SHA" ]; then
+                  echo "Deployed commit does not match verified commit."
+                  exit 1
+                fi
+
+                echo "Deployment successful!"
+                exit 0
+                ;;
+
+              build_failed|update_failed|pre_deploy_failed|canceled|deactivated)
+                echo "Deployment failed: $status"
+                exit 1
+                ;;
+            esac
+
+            sleep 15
+          done
+
+          echo "Deployment verification timed out."
+          exit 1
