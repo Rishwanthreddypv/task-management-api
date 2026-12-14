@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TaskStatusTest {
     // Test 036: From Value With Supported Status Should Return Enum.
     @ParameterizedTest
-    @EnumSource(TaskStatus.class)
+    @EnumSource(TaskStatus.class) //converts supported strings into enum constants and rejects unsupported inputs
     void fromValue_WithSupportedStatus_ShouldReturnEnum(TaskStatus status) {
         assertSame(status, TaskStatus.fromValue(status.name()));
     }
