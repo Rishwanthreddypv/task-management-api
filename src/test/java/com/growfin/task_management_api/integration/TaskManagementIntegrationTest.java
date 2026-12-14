@@ -22,7 +22,7 @@ import static org.hamcrest.Matchers.hasSize;
 @Transactional
 class TaskManagementIntegrationTest {
     @Autowired private MockMvc mvc;
-    @Autowired private EntityManager entityManager;
+    @Autowired private EntityManager entityManager; //Manage and synchronize JPA entities
 
     private static final String USERS = "/api/users";
     private static final String TASKS = "/api/tasks";
