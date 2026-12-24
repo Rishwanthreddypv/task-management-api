@@ -234,16 +234,16 @@ class TaskServiceTest {
     // Test 011: Update Task With Nonexistent Task Should Throw Exception.
     @Test
     void updateTask_WithNonexistentTask_ShouldThrowException() {
-        when(taskRepository.findById(999L)).thenReturn(Optional.empty());
+        when(taskRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
-                () -> taskService.updateTask(999L, request)
+                () -> taskService.updateTask(999L, request, 1L)
         );
         assertEquals(
                 "Task not found with id: 999",
                 exception.getMessage()
         );
-        verify(taskRepository).findById(999L);
+        verify(taskRepository).findByIdForUpdate(999L);
         verify(taskRepository, never()).save(any());
         verifyNoInteractions(userLookup);
         verifyNoInteractions(taskMapper);
@@ -253,17 +253,17 @@ class TaskServiceTest {
     @Test
     void updateTask_WithNonexistentUser_ShouldThrowException() {
         request.setUserId(999L);
-        when(taskRepository.findById(10L)).thenReturn(Optional.of(savedTask));
+        when(taskRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(savedTask));
         when(userLookup.findUser(999L)).thenThrow(new ResourceNotFoundException("User not found with id: 999"));
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
-                () -> taskService.updateTask(10L, request)
+                () -> taskService.updateTask(10L, request, 1L)
         );
         assertEquals(
                 "User not found with id: 999",
                 exception.getMessage()
         );
-        verify(taskRepository).findById(10L);
+        verify(taskRepository).findByIdForUpdate(10L);
         verify(userLookup).findUser(999L);
         verify(taskRepository, never()).save(any());
         verifyNoInteractions(taskMapper);
@@ -298,16 +298,16 @@ class TaskServiceTest {
                 newDueDate,
                 2L
         );
-        when(taskRepository.findById(10L)).thenReturn(Optional.of(savedTask));
+        when(taskRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(savedTask));
         when(userLookup.findUser(2L)).thenReturn(newUser);
         when(taskRepository.save(savedTask)).thenReturn(reassignedTask);
         when(taskMapper.toResponse(reassignedTask)).thenReturn(reassignedResponse);
         TaskResponse result =
-                taskService.updateTask(10L, request);
+                taskService.updateTask(10L, request, 1L);
         assertSame(reassignedResponse, result);
         assertEquals(2L, result.getUserId());
         assertEquals(newDueDate, result.getDueDate());
-        verify(taskRepository).findById(10L);
+        verify(taskRepository).findByIdForUpdate(10L);
         verify(userLookup).findUser(2L);
         verify(userLookup, never()).findUser(1L);
         verify(taskMapper).updateEntity(savedTask, request, newUser);
@@ -318,9 +318,9 @@ class TaskServiceTest {
     // Test 014: Delete Task With Existing Id Should Delete Task.
     @Test
     void deleteTask_WithExistingId_ShouldDeleteTask() {
-        when(taskRepository.findById(10L)).thenReturn(Optional.of(savedTask));
-        taskService.deleteTask(10L);
-        verify(taskRepository).findById(10L);
+        when(taskRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(savedTask));
+        taskService.deleteTask(10L, 1L);
+        verify(taskRepository).findByIdForUpdate(10L);
         verify(taskRepository).delete(savedTask);
         verifyNoMoreInteractions(taskRepository);
         verifyNoInteractions(taskMapper);
@@ -330,16 +330,16 @@ class TaskServiceTest {
     // Test 015: Delete Task With Nonexistent Id Should Throw Exception.
     @Test
     void deleteTask_WithNonexistentId_ShouldThrowException() {
-        when(taskRepository.findById(999L)).thenReturn(Optional.empty());
+        when(taskRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
-                () -> taskService.deleteTask(999L)
+                () -> taskService.deleteTask(999L, 1L)
         );
         assertEquals(
                 "Task not found with id: 999",
                 exception.getMessage()
         );
-        verify(taskRepository).findById(999L);
+        verify(taskRepository).findByIdForUpdate(999L);
         verify(taskRepository, never()).delete(any());
         verifyNoInteractions(taskMapper);
         verifyNoInteractions(userLookup);

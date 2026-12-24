@@ -1,6 +1,7 @@
 package com.growfin.task_management_api.service;
 import com.growfin.task_management_api.entity.User;
-import com.growfin.task_management_api.dto.request.UserRequest;
+import com.growfin.task_management_api.dto.request.UserCreateRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.growfin.task_management_api.dto.response.UserResponse;
 import com.growfin.task_management_api.repository.UserRepository;
 import com.growfin.task_management_api.repository.TaskRepository;
@@ -26,17 +27,20 @@ class UserServiceTest {
     private TaskRepository taskRepository;
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private PasswordEncoder passwordEncoder;
     @InjectMocks
     private UserService userService;
-    private UserRequest request;
+    private UserCreateRequest request;
     private User user;
     private User savedUser;
     private UserResponse expectedResponse;
 
     @BeforeEach
     void setUp() {
-        request = new UserRequest();
+        request = new UserCreateRequest();
         request.setName("Rahul");
+        request.setPassword("test-password");
         request.setEmail("rahul@gmail.com");
         user = new User(
                 "Rahul",
@@ -61,11 +65,13 @@ class UserServiceTest {
                 "rahul@gmail.com"
         )).thenReturn(false);
         when(userMapper.toEntity(request)).thenReturn(user);
+        when(passwordEncoder.encode(request.getPassword())).thenReturn("bcrypt-test-hash");
         when(userRepository.save(user)).thenReturn(savedUser);
         when(userMapper.toResponse(savedUser)).thenReturn(expectedResponse);
         UserResponse result =
                 userService.createUser(request);
         assertSame(expectedResponse, result);
+        assertEquals("bcrypt-test-hash", user.getPasswordHash());
         verify(userRepository).existsByEmailIgnoreCase("rahul@gmail.com");
         verify(userMapper).toEntity(request);
         verify(userRepository).save(user);
@@ -186,7 +192,7 @@ class UserServiceTest {
         when(userRepository.save(savedUser)).thenReturn(updatedUser);
         when(userMapper.toResponse(updatedUser)).thenReturn(updatedResponse);
         UserResponse result =
-                userService.updateUser(1L, request);
+                userService.updateUser(1L, request, 1L);
         assertSame(updatedResponse, result);
         verify(userRepository).findById(1L);
         verify(userRepository).existsByEmailIgnoreCaseAndIdNot("updated@gmail.com", 1L);
@@ -202,7 +208,7 @@ class UserServiceTest {
         when(userRepository.findById(999L)).thenReturn(Optional.empty());
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
-                () -> userService.updateUser(999L, request)
+                () -> userService.updateUser(999L, request, 1L)
         );
         assertEquals(
                 "User not found with id: 999",
@@ -224,7 +230,7 @@ class UserServiceTest {
         )).thenReturn(true);
         DuplicateEmailException exception = assertThrows(
                 DuplicateEmailException.class,
-                () -> userService.updateUser(1L, request)
+                () -> userService.updateUser(1L, request, 1L)
         );
         assertEquals(
                 "Email already exists",
@@ -242,7 +248,7 @@ class UserServiceTest {
     void deleteUser_WithoutAssignedTasks_ShouldDeleteUser() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(savedUser));
         when(taskRepository.existsByUser_Id(1L)).thenReturn(false);
-        userService.deleteUser(1L);
+        userService.deleteUser(1L, 1L);
         verify(userRepository).findById(1L);
         verify(taskRepository).existsByUser_Id(1L);
         verify(userRepository).delete(savedUser);
@@ -257,7 +263,7 @@ class UserServiceTest {
         when(userRepository.findById(999L)).thenReturn(Optional.empty());
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
-                () -> userService.deleteUser(999L)
+                () -> userService.deleteUser(999L, 1L)
         );
         assertEquals(
                 "User not found with id: 999",
@@ -276,7 +282,7 @@ class UserServiceTest {
         when(taskRepository.existsByUser_Id(1L)).thenReturn(true);
         ConflictException exception = assertThrows(
                 ConflictException.class,
-                () -> userService.deleteUser(1L)
+                () -> userService.deleteUser(1L, 1L)
         );
         assertEquals(
                 "Cannot delete user with assigned tasks",

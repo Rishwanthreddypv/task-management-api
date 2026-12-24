@@ -32,3 +32,13 @@ build/
 ### VS Code ###
 .vscode/
 .sonar/
+# Local credentials and signing keys
+keys/
+*.pem
+.env
+.env.*
+*.log
+src.zip
+keys/
+*.pem
+.env

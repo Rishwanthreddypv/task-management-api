@@ -17,7 +17,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 // Uses the isolated PostgreSQL test database.
 @ActiveProfiles("test")
-class TaskManagementApiApplicationTests {
+class TaskManagementApiApplicationTests extends com.growfin.task_management_api.support.TestJwtKeys {
 
     // Verifies that the application starts successfully.
     //

@@ -1,12 +1,16 @@
 # Task Management API
 
+<!-- DAY 2 - Modified for Mini Project 3: cursor API, idempotency, outbox and review instructions. -->
+
+**Mini Project 3 Day 2:** See [DAY2_REVIEW.md](DAY2_REVIEW.md) for the new PostgreSQL job queue, idempotency, cursor pagination, setup and live demonstrations.
+
 A RESTful Task Management API built using Spring Boot and PostgreSQL. The application provides user management, task management, task assignment and filtering capabilities.
 
 The project follows a layered monolithic architecture with SOLID-oriented refactoring, DTO mapping, centralized exception handling, validation and transaction management. It includes automated tests, mandatory JaCoCo coverage checks, modular GitHub Actions CI/CD, local SonarQube analysis and deployment to Render.
 
 **Repository:** [task-management-api](https://github.com/Rishwanthreddypv/task-management-api)
 
-**Final verification (11 December 2026):** 137 test executions, 100% line, branch and instruction coverage, and successful automated deployment, as confirmed during project development. See GitHub Actions for the latest run.
+**Mini Project 3** adds RSA JWT authentication, BCrypt credentials, task ownership authorization and an NGINX gateway to the Mini Project 2 API. The earlier project passed 137 test executions and the 100% coverage gate. Day 1 verification is documented in Section 22; Day 2 manual verification is in DAY2_REVIEW.md.
 
 ## 1. Features
 
@@ -58,6 +62,10 @@ The project follows a layered monolithic architecture with SOLID-oriented refact
 - Query Object pattern and focused user lookup interface.
 - JaCoCo coverage enforcement, SonarQube Quality Gate and Docker-based deployment.
 - Six modular GitHub Actions workflow files.
+- Stateless RS256 JWT authentication and BCrypt password hashing.
+- Owner-only user and task modifications.
+- NGINX reverse proxy and per-IP rate limiting.
+- Public Actuator health endpoint.
 
 ## 2. Technology Stack
 
@@ -66,6 +74,9 @@ The project follows a layered monolithic architecture with SOLID-oriented refact
 | Java 27 | Programming language |
 | Spring Boot 4.2.0 | Application framework |
 | Spring Web | REST API development |
+| Spring Security / OAuth2 Resource Server | Stateless authentication and JWT validation |
+| Spring Boot Actuator | Health endpoint |
+| NGINX | Reverse proxy and rate limiting |
 | Spring Data JPA | Database access |
 | Hibernate | Object-relational mapping |
 | PostgreSQL | Relational database |
@@ -91,7 +102,9 @@ The application follows a layered monolithic architecture.
 
 ```mermaid
 flowchart TD
-    Client[Postman / API Client] --> Controller[Controller Layer]
+    Client[Postman / API Client] --> NGINX[NGINX port 8080]
+    NGINX --> Security[Spring Security port 8081]
+    Security --> Controller[Controller Layer]
     Controller --> Service[Service Layer]
     Service --> Repository[Repository Layer]
     Service --> Mapper[Mapper Layer]
@@ -156,11 +169,20 @@ task-management-api/
 |   |   |       |-- controller/
 |   |   |       |   |-- UserController.java
 |   |   |       |   |-- TaskController.java
+|   |   |       |   |-- AuthController.java
+|   |   |       |-- config/
+|   |   |       |   |-- SecurityConfig.java
+|   |   |       |   |-- JwtConfig.java
+|   |   |       |-- security/
+|   |   |       |   |-- JwtSubjectValidator.java
+|   |   |       |   |-- SecurityErrorHandler.java
 |   |   |       |
 |   |   |       |-- service/
 |   |   |       |   |-- UserService.java
 |   |   |       |   |-- TaskService.java
 |   |   |       |   |-- UserLookup.java
+|   |   |       |   |-- AuthService.java
+|   |   |       |   |-- JwtService.java
 |   |   |       |
 |   |   |       |-- query/
 |   |   |       |   |-- TaskQuery.java
@@ -177,11 +199,14 @@ task-management-api/
 |   |   |       |   |-- request/
 |   |   |       |   |   |-- UserRequest.java
 |   |   |       |   |   |-- TaskRequest.java
+|   |   |       |   |   |-- UserCreateRequest.java
+|   |   |       |   |   |-- LoginRequest.java
 |   |   |       |   |
 |   |   |       |   |-- response/
 |   |   |       |       |-- UserResponse.java
 |   |   |       |       |-- TaskResponse.java
 |   |   |       |       |-- ErrorResponse.java
+|   |   |       |       |-- LoginResponse.java
 |   |   |       |
 |   |   |       |-- mapper/
 |   |   |       |   |-- UserMapper.java
@@ -201,13 +226,20 @@ task-management-api/
 |   |   |
 |   |   |-- resources/
 |   |       |-- application.properties
+|   |       |-- application-prod.properties
+|   |       |-- application-gateway.properties
 |   |
-|   |-- test/                       # 14 Java test classes
+|   |-- test/                       # 15 Java test classes
 |       |-- java/
 |       |-- resources/application-test.properties
 |
 |-- database/
 |   |-- email_unique_index.sql
+|   |-- add_user_password_hash.sql
+|-- nginx/nginx.conf
+|-- scripts/
+|   |-- ProvisionCredential.java
+|   |-- test-rate-limit.ps1
 |
 |-- postman/
 |   |-- task_management_api.postman_collection.json
@@ -239,6 +271,7 @@ erDiagram
         BIGINT id PK
         VARCHAR name
         VARCHAR email UK
+        VARCHAR password_hash
     }
 
     TASKS {
@@ -258,6 +291,7 @@ erDiagram
 | id | BIGINT | Primary key, auto-generated |
 | name | VARCHAR(100) | NOT NULL |
 | email | VARCHAR(255) | NOT NULL, UNIQUE |
+| password_hash | VARCHAR(255) | Nullable for legacy accounts |
 
 ### Tasks Table
 
@@ -352,6 +386,8 @@ Ensure the following software is installed:
 - Git.
 - Postman.
 - Maven or the included Maven Wrapper.
+- NGINX for Windows (local gateway).
+- OpenSSL, available from Git for Windows or another trusted installation.
 
 ## 9. Installation and Setup
 
@@ -381,7 +417,7 @@ Windows PowerShell:
 
 ```powershell
 $env:DB_USERNAME="postgres"
-$env:DB_PASSWORD="your_password"
+$env:DB_PASSWORD=(Get-Credential -UserName $env:DB_USERNAME -Message "Local database password").GetNetworkCredential().Password
 ```
 
 Linux or macOS:
@@ -395,17 +431,15 @@ Database credentials should not be hardcoded or committed to the repository.
 
 ### Step 4: Configure application.properties
 
-The application uses PostgreSQL and runs on port 8080.
+The gateway profile runs Spring Boot on loopback port 8081. NGINX listens on port 8080. The production profile retains the Render PORT setting.
 
-Example configuration:
+The gateway profile already sets `server.port=8081` and `server.address=127.0.0.1` in `application-gateway.properties`. The base datasource configuration can be overridden with environment variables.
 
 ```properties
 spring.application.name=task-management-api
 
-server.port=8080
-
-spring.datasource.url=jdbc:postgresql://localhost:5433/task_management_db
-spring.datasource.username=${DB_USERNAME}
+spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5433/task_management_db}
+spring.datasource.username=${DB_USERNAME:postgres}
 spring.datasource.password=${DB_PASSWORD}
 spring.datasource.driver-class-name=org.postgresql.Driver
 
@@ -467,6 +501,8 @@ Choose appropriate due dates for existing records instead of using the example v
 
 For a fresh database, Hibernate can create the tables using the entity definitions.
 
+For an existing database, apply `database/add_user_password_hash.sql` once. This adds a nullable BCrypt hash column and preserves existing records. See Section 28 for the operator credential provisioning procedure.
+
 ### Step 6: Build the Application
 
 Configure the test database environment variables as described in Section 22 before building with tests. The example development database name is `task_management_db`; if your existing database is named `tast_management_db`, use that actual name in the development datasource URL. Do not rename or recreate an existing development database merely to match this example.
@@ -488,16 +524,16 @@ Linux or macOS:
 Windows:
 
 ```powershell
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=gateway"
 ```
 
 Linux or macOS:
 
 ```bash
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=gateway
 ```
 
-The application will be available at:
+After configuring the RSA keys and starting NGINX as described in Section 28, the gateway will be available at:
 
 ```
 http://localhost:8080
@@ -539,6 +575,15 @@ Base URL:
 http://localhost:8080
 ```
 
+### Authentication and health
+
+| Method | Endpoint | Description | Success Status |
+|---|---|---|---|
+| POST | /api/auth/login | Issue signed JWT | 200 |
+| GET | /actuator/health | Public health | 200 |
+
+All endpoints require `Authorization: Bearer <accessToken>` except public registration, login and health. See Section 28 for account and task ownership rules.
+
 ### User Management APIs
 
 | Method | Endpoint | Description | Success Status |
@@ -555,14 +600,14 @@ http://localhost:8080
 | Method | Endpoint | Description | Success Status |
 |---|---|---|---|
 | POST | /api/tasks | Create task | 201 |
-| GET | /api/tasks | Get all tasks | 200 |
+| GET | /api/tasks | Get a cursor-based page of tasks | 200 |
 | GET | /api/tasks/{id} | Get task by ID | 200 |
 | PUT | /api/tasks/{id} | Update task | 200 |
 | DELETE | /api/tasks/{id} | Delete task | 204 |
 
 ### Task Filtering
 
-The GET tasks endpoint supports optional query parameters.
+The GET tasks endpoint supports optional query parameters. DAY 2 adds a default limit of 20, a maximum of 100 and an optional `after` cursor. It returns an object containing `items` and `nextCursor` in descending ID order.
 
 | Endpoint | Description |
 |---|---|
@@ -571,8 +616,9 @@ The GET tasks endpoint supports optional query parameters.
 | /api/tasks?status=COMPLETED | Filter completed tasks |
 | /api/tasks?userId=1 | Filter by user |
 | /api/tasks?status=PENDING&userId=1 | Filter by status and user |
+| /api/tasks?limit=10&after=50 | Day 2 keyset pagination |
 
-The application provides 11 REST API endpoints, including the nested user-task endpoint. Filtering is implemented using query parameters on the existing GET tasks endpoint.
+All existing endpoint paths remain available, including login and health. Day 2 adds authenticated job listing and retry endpoints and the local-only mock email provider. Filtering continues to use query parameters on the task endpoint.
 
 ## 11. Sample API Requests and Responses
 
@@ -593,7 +639,8 @@ Request:
 ```json
 {
     "name": "Rishwanth",
-    "email": "rishwanth@gmail.com"
+    "email": "rishwanth@gmail.com",
+    "password": "<your-password>"
 }
 ```
 
@@ -612,6 +659,32 @@ The response includes a Location header:
 ```
 Location: /api/users/1
 ```
+
+### Login
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+```
+
+```json
+{
+    "username": "rishwanth@gmail.com",
+    "password": "<your-password>"
+}
+```
+
+Successful response:
+
+```json
+{
+    "accessToken": "<signed-jwt>",
+    "tokenType": "Bearer",
+    "expiresIn": 900
+}
+```
+
+Supply the returned token as the Authorization header on protected requests.
 
 ### Update User
 
@@ -728,16 +801,19 @@ GET /api/tasks?status=IN_PROGRESS&userId=1
 Response — 200 OK:
 
 ```json
-[
-    {
-        "id": 1,
-        "title": "Learn Spring Boot",
-        "description": "Complete REST API implementation",
-        "status": "IN_PROGRESS",
-        "dueDate": "2026-12-25",
-        "userId": 1
-    }
-]
+{
+    "items": [
+        {
+            "id": 1,
+            "title": "Learn Spring Boot",
+            "description": "Complete REST API implementation",
+            "status": "IN_PROGRESS",
+            "dueDate": "2026-12-25",
+            "userId": 1
+        }
+    ],
+    "nextCursor": null
+}
 ```
 
 ### Delete Task
@@ -768,7 +844,7 @@ The IDs in these examples are illustrative. Actual IDs are generated by PostgreS
 | email | Required, valid email format, Gmail domain only, maximum 255 characters |
 | id | Positive number |
 
-Email addresses are normalized to lowercase before storage.
+Email addresses are normalized to lowercase before storage. Registration requires a non-blank password with at least 8 characters and no more than 72 UTF-8 bytes. Passwords are hashed with BCrypt and omitted from API responses.
 
 ### Task Validation
 
@@ -815,10 +891,14 @@ Exceptions are converted into consistent HTTP error responses.
 | 201 Created | Resource created successfully |
 | 204 No Content | Resource deleted successfully |
 | 400 Bad Request | Invalid request or validation failure |
+| 401 Unauthorized | Missing or invalid JWT, or invalid credentials |
+| 403 Forbidden | Authenticated user lacks modification permission |
+| 429 Too Many Requests | NGINX per-IP rate exceeded |
 | 404 Not Found | Resource does not exist |
 | 405 Method Not Allowed | Unsupported HTTP method |
 | 409 Conflict | Duplicate email or business conflict |
 | 415 Unsupported Media Type | Unsupported request content type |
+| 422 Unprocessable Entity | Day 2 idempotency key reused with a different task request |
 | 500 Internal Server Error | Unexpected application failure |
 
 ### Missing Due Date Error
@@ -895,7 +975,7 @@ log.error("Unexpected error: " + request.getRequestURI(), ex);
 
 Stack traces are not included in API responses. Clients receive structured error messages without internal implementation details.
 
-Full stack traces for expected client errors are enabled for development and training purposes. Production deployments should use an appropriate logging policy to reduce excessive logging and avoid exposing sensitive input values.
+Validation, malformed request and conflict warnings record the request path without exception details so rejected passwords and other request values stay out of logs. Authentication and authorization failures return safe JSON messages. Server exceptions retain stack traces for diagnostics.
 
 ## 15. Transaction Management
 
@@ -939,95 +1019,25 @@ TaskService calls UserService within the existing transaction using Spring's def
 
 ## 17. Testing Using Postman
 
-The project includes Postman collections for API verification and demonstration.
+Import `postman/task_management_api.postman_collection.json`. It retains the original CRUD, filtering, validation, conflict and cleanup scenarios and adds authentication and ownership checks.
 
-### Automated Testing Collection
+1. Start PostgreSQL, Spring Boot (gateway profile) and NGINX.
+2. Open the collection Variables tab. Set `baseUrl` to `http://localhost:8080`.
+3. Set `emailOne` and `emailTwo` to unique disposable Gmail addresses. Enter distinct local-only values for `passwordOne` and `passwordTwo` (8 to 72 UTF-8 bytes). Keep credentials and tokens out of shared/exported collections.
+4. Run folders 01 through 05 in the Collection Runner with a delay of 350 ms between requests. Registration and login capture IDs and JWTs. Task creation captures task IDs. Select Keep variable values if you plan to run optional folders later.
+5. Examine the response assertions, including owner updates, non-owner update/delete failures (403), missing/invalid token failures (401), public health (200), and unchanged task data after denied operations.
+6. Include optional folder 06 in the same run to launch concurrent requests and check that NGINX returns JSON 429. You can also run the PowerShell script in Section 28.
+7. Include optional folder 07 to delete the created tasks and users with the correct owners' tokens. It waits for the rate-limit allowance to recover from the burst. Retain records by skipping cleanup. For Day 2, skip folder 07 and use folder 08 after folders 01 through 05 with variables retained. Run the dead-letter requests individually after the appropriate provider configuration.
 
-```
-postman/task_management_api.postman_collection.json
-```
+Day 1 local verification with Newman 6.2.3 through NGINX 1.31.11 passed all 54 saved requests, 30 additional concurrent requests and 149 assertions, including optional cleanup. The backend listener was confirmed as 127.0.0.1:8081 and zero demo rows remained after cleanup.
 
-The automated collection uses dynamically generated test email addresses, captured resource IDs and response assertions.
+If a token expires, rerun the respective login request. Resource IDs are captured dynamically, so database truncation is unnecessary. Use unique emails for subsequent runs or clean up the prior demo records.
 
-It covers:
-
-- User CRUD operations.
-- Task CRUD operations.
-- Task filtering.
-- Input validation.
-- Duplicate email prevention.
-- Resource not found scenarios.
-- Business conflicts.
-- Cleanup operations.
-
-Ensure the automated collection includes valid due dates in task creation and update requests. Use only disposable demo records when running requests against the deployed application.
-
-### Hardcoded Demonstration Collection
-
-```
-postman/task_management_api_demo_due_date.postman_collection.json
-```
-
-The demonstration collection uses fixed request values, fixed resource IDs, readable email addresses and simple HTTP status assertions.
-
-It uses Rishwanth and Rishi as demonstration users and contains task due dates.
-
-It also includes tests for:
-
-- Missing due date.
-- Null due date.
-- Invalid date format.
-- Missing due date during task update.
-
-### Running the Demonstration Collection
-
-1. Start PostgreSQL.
-2. Complete the database migration if required.
-3. Start the Spring Boot application.
-4. Prepare an empty demonstration database.
-5. Import the demonstration collection into Postman.
-6. Open the Collection Runner.
-7. Run the requests in their configured order.
-8. Verify the HTTP status assertions.
-9. Verify the stored records in PostgreSQL.
-
-### Resetting the Demonstration Database
-
-The hardcoded collection assumes that resource IDs begin at 1.
-
-Execute the following command only on a disposable local demonstration database:
+Verify records using safe projections that omit credential hashes.
 
 ```sql
-TRUNCATE TABLE tasks, users RESTART IDENTITY;
-```
-
-**Warning:** This permanently removes existing records once committed and resets the associated identity sequences.
-
-This command is not required for normal application usage.
-
-Disable the Cleanup folder in Postman if records need to remain available for database demonstrations.
-
-### Verify Database Records
-
-```sql
-SELECT * FROM users ORDER BY id;
-
+SELECT id, name, email FROM users ORDER BY id;
 SELECT * FROM tasks ORDER BY id;
-```
-
-To retrieve tasks along with their assigned users:
-
-```sql
-SELECT
-    t.id,
-    t.title,
-    t.status,
-    t.due_date,
-    u.name AS assigned_user,
-    u.email
-FROM tasks t
-JOIN users u ON t.user_id = u.id
-ORDER BY t.id;
 ```
 
 ## 18. Design Decisions
@@ -1079,12 +1089,12 @@ Pull requests must satisfy the configured required automated checks before mergi
 
 ## 20. Current Scope and Future Enhancements
 
-The current implementation includes the REST API, relational database design, validation, SOLID refactoring, automated testing, modular CI/CD and a working Render deployment. It is a training/demo API without authentication or authorization; do not store real or confidential user data.
+The current implementation includes the REST API, relational database design, validation, SOLID refactoring, automated testing, modular CI/CD and Mini Project 3 security. The existing Render deployment awaits separately approved configuration and deployment.
 
 Potential future enhancements include:
 
-- Authentication and authorization using Spring Security.
-- Pagination and sorting.
+- Email ownership verification and password recovery.
+- Additional sorting options.
 - Swagger/OpenAPI documentation.
 - Automated database migrations.
 - React frontend integration.
@@ -1097,12 +1107,12 @@ The Task Management API demonstrates the implementation of a structured backend 
 
 It includes RESTful CRUD operations, relational entity mapping, mandatory task due dates, task filtering, service-to-service communication, transaction management, DTO mapping, input validation and centralized exception handling.
 
-The application is designed to be simple, maintainable, extensible and suitable for learning enterprise backend development practices. The final implementation adds 137 automated test executions, enforced 100% JaCoCo coverage, modular CI/CD, local SonarQube and automated Render deployment.
+The application is designed to be simple, maintainable, extensible and suitable for learning enterprise backend development practices. The implementation includes JWT authentication, task ownership checks, NGINX rate limiting, enforced 100% JaCoCo coverage, modular CI/CD and local SonarQube.
 
 
 ## 22. Automated Testing and Coverage
 
-The final test suite contains 14 Java test classes, 116 numbered Java test methods and 137 test executions (including parameterized cases). The four query tests added during SOLID refactoring are numbered 113–116.
+The Day 1 Mini Project 3 suite contains 15 test classes and 148 executions, including all 137 earlier executions with their original business assertions. The newly added tests cover signed JWTs, password hashing, account ownership, task ownership and JSON security errors.
 
 | Test category | Test classes |
 |---|---|
@@ -1115,6 +1125,7 @@ The final test suite contains 14 Java test classes, 116 numbered Java test metho
 | Query object | TaskQueryTest |
 | Application context | TaskManagementApiApplicationTests |
 | End-to-end integration | TaskManagementIntegrationTest |
+| Security errors | SecurityErrorHandlerTest |
 
 JUnit and Mockito cover business logic and repository delegation; Spring test slices and full integration tests cover HTTP and persistence behavior. The PostgreSQL test database is separate from development and Render databases.
 
@@ -1128,7 +1139,7 @@ Remove-Item Env:SPRING_DATASOURCE_USERNAME -ErrorAction SilentlyContinue
 Remove-Item Env:SPRING_DATASOURCE_PASSWORD -ErrorAction SilentlyContinue
 Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
 $env:TEST_DB_USERNAME = "postgres"
-$env:TEST_DB_PASSWORD = Read-Host "Enter local PostgreSQL password"
+$env:TEST_DB_PASSWORD = (Get-Credential -UserName $env:TEST_DB_USERNAME -Message "Test database password").GetNetworkCredential().Password
 $env:TEST_DB_PORT = "5433"
 .\mvnw.cmd clean verify
 ```
@@ -1151,7 +1162,9 @@ JaCoCo runs during Maven verification; the build fails if any configured coverag
 - `target/site/jacoco/index.html` — HTML coverage report
 - `target/site/jacoco/jacoco.xml` — coverage input for SonarQube
 
-Final reported execution count: 137 tests. See the latest CI run for authoritative results.
+Day 1 local verification on 20 December 2026 passed all 148 tests with zero failures, errors or skipped tests. JaCoCo reported 475 covered lines, 80 covered branches and 1,682 covered instructions with zero misses. Test count and coverage are recorded in the generated Maven reports. Full-context tests generate ephemeral RSA key pairs at runtime and override the key resource locations. The PostgreSQL test configuration and CI service are retained; GitHub Actions requires no signing secrets for tests.
+
+**DAY 2 scope:** Automated Java tests, JaCoCo, SonarQube and CI/CD are deferred. The existing task list tests expect the old array shape and some service tests require an outbox dependency mock. See DAY2_REVIEW.md for the current manual verification and compatibility notes.
 
 The accompanying Excel test catalog maps test IDs 001–116 to their source files, method names and descriptions.
 
@@ -1177,7 +1190,7 @@ The accompanying Excel test catalog maps test IDs 001–116 to their source file
 | Proxy | Spring transaction interception |
 | Singleton scope | Default Spring-managed bean scope; not a manually implemented GoF singleton |
 
-No new Maven dependencies, API contracts or database schema changes were required for the refactor.
+The Mini Project 2 refactor required no new dependencies or schema changes. Mini Project 3 adds the approved credential column, user registration password and security dependencies.
 
 ## 24. Modular CI/CD Pipeline
 
@@ -1267,6 +1280,8 @@ The Render web service uses the Dockerfile and a separate Render PostgreSQL data
 | SPRING_DATASOURCE_URL | JDBC URL for the Render PostgreSQL database |
 | SPRING_DATASOURCE_USERNAME | Render database username |
 | SPRING_DATASOURCE_PASSWORD | Render database password |
+| JWT_PUBLIC_KEY_LOCATION | `file:/etc/secrets/jwt-public.pem` |
+| JWT_PRIVATE_KEY_LOCATION | `file:/etc/secrets/jwt-private.pem` |
 
 Use the actual Render connection details; do not paste an external connection URL into the password field. Disable Render automatic deploys when using this pipeline, so deployment is controlled by the verified GitHub Actions commit.
 
@@ -1277,7 +1292,7 @@ For a fresh database, apply `database/email_unique_index.sql` after tables exist
 - Confirm the CI build and local SonarQube Quality Gate passed.
 - Confirm Render deployment status is live and the deployed commit matches the verified commit.
 - Use the public service URL shown in the Render dashboard as the API base URL.
-- Check `GET /api/users` and `GET /api/tasks` using Postman with disposable demo data.
+- Check public health and login, then `GET /api/users` and `GET /api/tasks` with a valid access token and disposable demo data.
 
 The exact public Render service URL is not included here because it was not supplied in the README or confirmed in this documentation session.
 
@@ -1285,7 +1300,7 @@ The exact public Render service URL is not included here because it was not supp
 
 As of 11 December 2026, the developer confirmed successful local coverage verification, PR validation, SOLID refactoring deployment and deployment through the modular CI/CD pipeline. The local SonarQube Quality Gate is the deployment gate. The latest reports and deployed commit can be inspected in GitHub Actions, local SonarQube and Render.
 
-The project is a backend training demonstration, not a hardened public production service. Authentication, authorization, automated schema migrations, pagination, rate limiting and operational monitoring remain possible future enhancements.
+Mini Project 3 introduces authentication, ownership authorization and rate limiting. Production gateway configuration awaits approval. Automated schema migrations, additional sorting, email ownership verification, password recovery and operational monitoring remain possible enhancements.
 
 ---
 
@@ -1293,4 +1308,174 @@ The project is a backend training demonstration, not a hardened public productio
 
 **Organization:** Growfin
 
-**Purpose:** Backend Development Intern Training — Mini Project 2
+**Purpose:** Backend Development Intern Training - Mini Project 3
+
+
+## 28. Mini Project 3 local gateway and security setup
+
+### Generate and configure RSA keys (Windows PowerShell)
+
+From the repository root, generate a 2048-bit RSA key pair once. Git for Windows includes OpenSSL at the example path below. If OpenSSL is already on PATH, use `openssl` directly.
+
+```powershell
+$openssl = "C:\Program Files\Git\usr\bin\openssl.exe"
+New-Item -ItemType Directory -Force keys | Out-Null
+if (Test-Path keys/jwt-private.pem) { throw 'Signing key already exists' }
+& $openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/jwt-private.pem
+& $openssl pkey -in keys/jwt-private.pem -pubout -out keys/jwt-public.pem
+$env:JWT_PRIVATE_KEY_LOCATION = "file:" + (Resolve-Path keys/jwt-private.pem).Path.Replace('\', '/')
+$env:JWT_PUBLIC_KEY_LOCATION = "file:" + (Resolve-Path keys/jwt-public.pem).Path.Replace('\', '/')
+```
+
+Keep the private PEM readable only by the application operator and account. Do not overwrite an existing signing pair unless intentionally rotating keys, since existing JWTs will become invalid. The `keys/` directory and PEM files are excluded from Git and Docker. The application requires externally provided PKCS#8 private and X.509 public PEM files.
+
+### Provision credentials for existing users
+
+Create new users with `POST /api/users` and the additional required `password` field. The response still contains only ID, name and email. For existing users, apply `database/add_user_password_hash.sql` once before provisioning. Hibernate's existing update mode is also compatible with the nullable column.
+
+After verifying the identity of an existing user, a database operator can initialize their password from a private interactive terminal. Select the correct database and user ID first.
+
+```powershell
+$env:PROVISION_DB_URL = "jdbc:postgresql://localhost:5433/task_management_db"
+$env:PROVISION_DB_USERNAME = "postgres"
+$env:PROVISION_DB_PASSWORD = (Get-Credential -UserName $env:PROVISION_DB_USERNAME).GetNetworkCredential().Password
+mvn dependency:build-classpath "-Dmdep.outputFile=target/provision-classpath.txt" "-DincludeScope=runtime"
+java --class-path (Get-Content -Raw target/provision-classpath.txt).Trim() scripts/ProvisionCredential.java
+Remove-Item Env:PROVISION_DB_PASSWORD
+```
+
+The utility reads the password without echoing it, hashes it with BCrypt and updates only the specified existing user whose password hash is NULL. Local verification migrated a disposable legacy database, provisioned a user, and confirmed that the original user and related task were preserved. It never overwrites an existing credential. Existing users cannot log in until their initial credential is provisioned. There is no public password-provisioning endpoint.
+
+### Start Spring Boot
+
+```powershell
+$env:DB_URL = "jdbc:postgresql://localhost:5433/task_management_db"
+$env:DB_USERNAME = "postgres"
+$env:DB_PASSWORD = (Get-Credential -UserName $env:DB_USERNAME).GetNetworkCredential().Password
+mvn spring-boot:run "-Dspring-boot.run.profiles=gateway"
+```
+
+The gateway profile binds Spring Boot to 127.0.0.1:8081. The default Render production profile retains its configurable PORT and network binding.
+
+### Install and start NGINX on Windows
+
+1. Download the Windows mainline or stable ZIP from [nginx.org](https://nginx.org/en/download.html).
+2. Extract it, for example to `C:\nginx`.
+3. From the repository root, copy the project's `nginx/nginx.conf` into the extracted NGINX installation and start NGINX.
+
+```powershell
+Copy-Item .\nginx\nginx.conf "C:\nginx\conf\nginx.conf"
+Set-Location C:\nginx
+.\nginx.exe -t
+Start-Process .\nginx.exe -WindowStyle Hidden
+curl.exe -i http://localhost:8080/actuator/health
+curl.exe -i http://localhost:8080/api/tasks
+```
+
+Expected results are HTTP 200 with health status UP and HTTP 401 with JSON for the protected task endpoint. After modifying the configuration, run `.\nginx.exe -t` and `.\nginx.exe -s reload`. Stop gracefully with `.\nginx.exe -s quit` or immediately with `.\nginx.exe -s stop`.
+
+### Endpoint access policy
+
+| Endpoint | Access |
+|---|---|
+| POST /api/users | Public registration with password |
+| POST /api/auth/login | Public login |
+| GET /actuator/health | Public |
+| GET /api/users, GET /api/users/{id} | Authenticated |
+| PUT /api/users/{id}, DELETE /api/users/{id} | Account owner |
+| GET /api/users/{id}/tasks | Authenticated |
+| GET /api/tasks, GET /api/tasks/{id} | Authenticated |
+| POST /api/tasks | Authenticated, may assign to another user |
+| PUT /api/tasks/{id}, DELETE /api/tasks/{id} | Current task owner |
+
+The task owner can reassign a task. After reassignment only the new owner can modify or delete it. Task filtering remains available to authenticated users. Account email changes retain the same JWT subject since it identifies the database ID. The JWT subject is validated against the user repository, so tokens for deleted users are rejected.
+
+### JWT authentication flow
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant NGINX
+    participant Spring as Spring Boot
+    participant DB as PostgreSQL
+    Client->>NGINX: POST /api/auth/login
+    NGINX->>Spring: Forward request
+    Spring->>DB: Look up normalized email
+    DB-->>Spring: User and BCrypt hash
+    Spring->>Spring: BCrypt match and sign RS256 token
+    Spring-->>NGINX: accessToken, Bearer, 900
+    NGINX-->>Client: 200 JSON
+    Client->>NGINX: GET /api/tasks + Bearer token
+    NGINX->>Spring: Forward request and Authorization header
+    Spring->>Spring: Verify RS256, issuer, expiry, subject
+    Spring->>DB: Read data
+    Spring-->>Client: 200 JSON through NGINX
+```
+
+JWT claims contain user ID as the string subject, issuer `task-management-api`, issued-at and expiry. The expiry is 15 minutes with zero clock-skew allowance. JWT verification remains local to the application using the RSA public key. The security chain disables CSRF for this stateless bearer API and disables form login, HTTP Basic authentication and the default logout endpoint. All credential failures receive the same 401 JSON message. Ownership checks happen inside service transactions before modifying data. Task writes use a row lock to prevent concurrent ownership changes between verification and writing.
+
+### Key classes for a technical review
+
+| Component | Responsibility |
+|---|---|
+| `SecurityConfig.securityFilterChain` | Defines public routes and requires JWT authentication everywhere else. Configures stateless sessions. |
+| `JwtConfig` | Loads external RSA keys, fixes the trusted algorithm to RS256 and wires issuer, time and subject validators. |
+| `AuthService.login` | Looks up the email and verifies the BCrypt hash; uses a dummy hash for missing credentials. |
+| `JwtService.issue` | Encodes the user ID, issuer, issuance time and expiry into a signed JWT. |
+| `JwtSubjectValidator.validate` | Checks that the subject is a positive, canonical ID for an existing database user. |
+| `SecurityErrorHandler` | Writes the existing error response DTO for security-filter 401 and 403 errors. |
+| `TaskService.findOwnedTaskForUpdate` | Finds and locks the task, then compares the stored owner ID to the authenticated user ID. |
+| `@Transactional` and `@Lock(PESSIMISTIC_WRITE)` | Keep the ownership check and database write within one transaction. |
+
+### NGINX request flow and rate limit
+
+```mermaid
+flowchart TD
+    Client[Client IP] --> Gateway[NGINX 8080]
+    Gateway --> Limit{API rate allowance}
+    Limit -->|Allowed| App[Spring Boot 127.0.0.1:8081]
+    Limit -->|Exceeded| Error[429 JSON]
+    App --> Auth{JWT and ownership}
+    Auth -->|Invalid| Unauthorized[401 or 403 JSON]
+    Auth -->|Permitted| DB[(PostgreSQL)]
+```
+
+Each connection IP has an allowance of five requests per second, with a burst of five and immediate processing. The limit covers all /api/ requests including registration and login. /actuator/health is proxied independently. Requests rejected by the gateway never reach Spring Boot.
+
+After signing in through Postman, copy a valid access token for the local test. From the repository root:
+
+```powershell
+$token = Read-Host "Paste a disposable local access token"
+.\scripts\test-rate-limit.ps1 -AccessToken $token
+```
+
+The script sends 30 concurrent requests and asserts both HTTP 200 and HTTP 429, including the JSON error content type and body. During local verification with NGINX 1.31.11, 6 GET requests succeeded and 24 were rejected. A separate 30-request POST burst returned 6 creations and 24 rejections, with exactly 6 rows persisted in the disposable PostgreSQL database. Sequential requests with a delay of at least 300 ms normally stay within the rate.
+
+### Automated verification and CI/CD
+
+Follow the PostgreSQL test setup in Section 22 and run `mvn clean verify`. All original test cases remain, with focused controller tests using mock JWT principals and full integration tests using actual RSA-signed JWTs. Test keys are generated only in the test process and removed when it exits. Production keys are never needed in GitHub Actions. The existing mandatory JaCoCo limits, workflow triggers, SonarQube and deployment checks are unchanged.
+
+### Production deployment preparation (requires separate approval)
+
+The existing Render service will require matching RSA PEM secret files, the two JWT key location environment variables listed in Section 26, and database migration/provisioning before deploying the upgraded application. Use a dedicated production RSA pair. The test setup does not use production keys.
+
+Recommended architecture is a public HTTPS NGINX web service forwarding over Render's private network to a private Spring Boot service and its existing PostgreSQL database. This keeps gateway rate limits effective by preventing direct public backend access. The public gateway needs a Render-specific upstream hostname, the platform's PORT setting, and an approved deployment plan. Hosting and URL changes may be involved.
+
+For actual client-IP rate limiting behind Render's edge proxy, confirm its documented trusted proxy addresses and how it sets the forwarding header. Configure `set_real_ip_from` only for those verified addresses, `real_ip_header` with the verified header, and `real_ip_recursive on` where appropriate. Outside that trust boundary, use the socket IP and discard client-supplied forwarding headers. Use HTTPS in production.
+
+No live service, workflow trigger, Dockerfile or deployment was modified for this local upgrade.
+
+
+## 29. DAY 2 - Mini Project 3 System Design
+
+The Day 2 upgrade adds:
+
+- Optional per-authenticated-user UUID idempotency keys for task creation, with SHA-256 fingerprints and successful response replay for 24 hours.
+- Descending cursor pages for `GET /api/tasks` with the existing status and user filters.
+- Task and email job creation within a single transaction.
+- A local Spring scheduled worker claiming up to ten eligible jobs per poll and calling a simulated HTTP email provider.
+- Persisted delivery receipts, exponential retries, dead-letter listing and manual retry.
+
+The local `gateway` profile exposes the provider at `http://127.0.0.1:8081/mock/email` only on loopback. Set `MOCK_FAILURE_RATE` (default 0.3) and `MOCK_DELAY_MS` (default 3000) before starting or restarting the application. NGINX configuration is unchanged.
+
+See [DAY2_REVIEW.md](DAY2_REVIEW.md) for exact startup commands, both Python demonstration scripts, Postman steps, schema details and verification results.

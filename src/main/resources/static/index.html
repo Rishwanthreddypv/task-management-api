@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!-- DAY 2 - Email Job Dashboard -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Email Job Dashboard</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <h1>Email Job Dashboard</h1>
+            <p class="muted">Transactional outbox, retries and dead-letter queue</p>
+        </div>
+        <button id="logout" class="secondary" hidden>Sign out</button>
+    </header>
+
+    <section id="login-panel" class="panel login-panel">
+        <h2>Sign in</h2>
+        <form id="login-form">
+            <label for="email">Email</label>
+            <input id="email" type="email" placeholder="user@gmail.com" autocomplete="username" required>
+            <label for="password">Password</label>
+            <input id="password" type="password" autocomplete="current-password" required>
+            <button id="login-button" type="submit">Sign in</button>
+            <p id="login-message" class="message" role="status" aria-live="polite"></p>
+        </form>
+    </section>
+
+    <section id="dashboard" hidden>
+        <div class="session">
+            <span id="signed-in"></span>
+            <span id="last-updated" class="muted" role="status">Refreshing every 2 seconds</span>
+        </div>
+
+        <div class="counters" aria-label="Job status counters">
+            <div class="counter"><span>Total</span><strong id="total-count">0</strong></div>
+            <div class="counter"><span>Pending</span><strong id="pending-count">0</strong></div>
+            <div class="counter"><span>Processing</span><strong id="processing-count">0</strong></div>
+            <div class="counter"><span>Done</span><strong id="done-count" class="green">0</strong></div>
+            <div class="counter"><span>Dead</span><strong id="dead-count" class="red">0</strong></div>
+        </div>
+
+        <section class="panel controls">
+            <div class="field">
+                <label for="recipient">Assign demo tasks to</label>
+                <select id="recipient"></select>
+            </div>
+            <button id="generate">Generate 5 Demo Jobs</button>
+            <p class="muted demo-note">Three succeed automatically. Two fail five times and can then be retried.</p>
+        </section>
+
+        <section class="panel">
+            <div class="table-header">
+                <div class="field">
+                    <label for="view">Show jobs</label>
+                    <select id="view">
+                        <option value="all">All jobs</option>
+                        <option value="demo" disabled>Latest demo batch</option>
+                    </select>
+                </div>
+                <button id="retry-all" class="secondary" disabled>Retry All Dead Jobs</button>
+            </div>
+            <p id="action-message" class="message" role="status" aria-live="polite"></p>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Job ID</th><th>Recipient</th><th>Subject</th><th>Status</th>
+                            <th>Failed attempts</th><th>Next retry time</th><th>Action</th></tr>
+                    </thead>
+                    <tbody id="job-rows"></tbody>
+                </table>
+            </div>
+        </section>
+    </section>
+</main>
+</body>
+</html>
