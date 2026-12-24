@@ -1,3 +1,5 @@
+// DAY 2 - Modified for Mini Project 3
+// Changes: Add the composite status and ID index for cursor filtering.
 package com.growfin.task_management_api.entity;
 
 import com.growfin.task_management_api.enums.TaskStatus;
@@ -17,7 +19,9 @@ import java.time.LocalDate;
         @Index(
             name = "idx_tasks_status",
             columnList = "status"
-        )
+        ),
+        // DAY 2 - Cursor Pagination
+        @Index(name = "idx_tasks_status_id", columnList = "status, id")
     }
 )
 public class Task {

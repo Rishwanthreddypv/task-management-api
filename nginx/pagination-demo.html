@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<!-- DAY 2 - Pagination demonstration using the existing task API. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Task Pagination</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            background: #f5f6f8;
+            color: #202938;
+            font: 16px Arial, sans-serif;
+        }
+        main {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 28px;
+            background: white;
+            border: 1px solid #dce1e7;
+            border-radius: 8px;
+        }
+        h1 { margin: 0 0 8px; font-size: 26px; }
+        p { line-height: 1.5; color: #536071; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; }
+        input, button {
+            font: inherit;
+            padding: 10px 12px;
+            border-radius: 5px;
+        }
+        input { width: 100%; border: 1px solid #b9c2ce; margin-bottom: 12px; }
+        button {
+            background: #2459a6;
+            color: white;
+            border: 1px solid #2459a6;
+            cursor: pointer;
+        }
+        button:disabled { background: #e1e5eb; border-color: #e1e5eb; color: #6b7280; cursor: default; }
+        button:focus-visible, input:focus-visible { outline: 3px solid #93b9ee; outline-offset: 2px; }
+        .details {
+            margin: 24px 0 16px;
+            padding: 12px;
+            background: #f5f6f8;
+            border: 1px solid #dce1e7;
+            border-radius: 5px;
+            line-height: 1.7;
+            overflow-wrap: anywhere;
+        }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 12px 10px; border-bottom: 1px solid #e2e6eb; }
+        th { background: #f5f6f8; font-size: 14px; }
+        td:first-child { font-weight: bold; }
+        .footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+        #message { margin: 12px 0; min-height: 24px; }
+        @media (max-width: 520px) {
+            body { padding: 12px; }
+            main { padding: 18px; }
+            th, td { padding: 9px 6px; }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Task Pagination</h1>
+    <p>Showing 10 tasks per page, newest tasks first.</p>
+
+    <label for="token">JWT access token</label>
+    <input id="token" type="password" placeholder="Paste a fresh access token from Postman" autocomplete="off">
+    <button id="first">Load first page</button>
+
+    <div class="details">
+        <div><strong>Request:</strong> <code id="request">GET /api/tasks?limit=10</code></div>
+        <div><strong>Next cursor:</strong> <code id="cursor">-</code></div>
+    </div>
+    <p id="message" role="status" aria-live="polite">Paste a token and load the first page.</p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>ID</th><th>Title</th><th>Status</th><th>Assigned user</th></tr>
+            </thead>
+            <tbody id="tasks"></tbody>
+        </table>
+    </div>
+
+    <div class="footer">
+        <span id="page">Page ?</span>
+        <button id="next" disabled>Next page &rarr;</button>
+    </div>
+</main>
+<script>
+    const token = document.getElementById("token");
+    const first = document.getElementById("first");
+    const next = document.getElementById("next");
+    const tasks = document.getElementById("tasks");
+    const message = document.getElementById("message");
+    let nextCursor = null;
+    let pageNumber = 0;
+
+    async function loadPage(after) {
+        if (!token.value.trim()) {
+            message.textContent = "Paste your access token first.";
+            return;
+        }
+
+        const url = "/api/tasks?limit=10" +
+            (after === null ? "" : "&after=" + encodeURIComponent(after));
+
+        first.disabled = next.disabled = true;
+        message.textContent = "Loading tasks...";
+
+        try {
+            const response = await fetch(url, {
+                headers: { Authorization: "Bearer " + token.value.trim() }
+            });
+            if (response.status === 401) throw new Error("Token expired or invalid. Paste a fresh token.");
+            if (response.status === 429) throw new Error("Rate limit reached. Wait a moment and retry.");
+            if (!response.ok) throw new Error("Request failed (HTTP " + response.status + "). Check Spring Boot.");
+            const data = await response.json();
+            if (!Array.isArray(data.items)) throw new Error("Start the Day 2 application to use cursor pagination.");
+
+            tasks.replaceChildren();
+            for (const task of data.items) {
+                const row = tasks.insertRow();
+                // textContent safely displays titles returned by the API.
+                for (const value of [task.id, task.title, task.status, task.userId]) {
+                    row.insertCell().textContent = value ?? "";
+                }
+            }
+
+            pageNumber = after === null ? 1 : pageNumber + 1;
+            nextCursor = data.nextCursor;
+            document.getElementById("request").textContent = "GET " + url;
+            document.getElementById("cursor").textContent = nextCursor ?? "null";
+            document.getElementById("page").textContent = "Page " + pageNumber;
+            message.textContent = data.items.length + " tasks loaded." +
+                (nextCursor === null ? " Last page." : "");
+        } catch (error) {
+            message.textContent = error.message;
+        } finally {
+            first.disabled = false;
+            next.disabled = nextCursor === null;
+        }
+    }
+
+    first.addEventListener("click", () => loadPage(null));
+    next.addEventListener("click", () => loadPage(nextCursor));
+</script>
+</body>
+</html>

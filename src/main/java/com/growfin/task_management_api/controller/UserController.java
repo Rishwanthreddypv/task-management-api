@@ -1,6 +1,7 @@
 package com.growfin.task_management_api.controller;
 
 import com.growfin.task_management_api.dto.request.UserRequest;
+import com.growfin.task_management_api.dto.request.UserCreateRequest;
 import com.growfin.task_management_api.dto.response.UserResponse;
 import com.growfin.task_management_api.dto.response.TaskResponse;
 import com.growfin.task_management_api.service.UserService;
@@ -10,6 +11,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -31,7 +34,7 @@ public class UserController {
 
     @PostMapping
     public ResponseEntity<UserResponse> createUser(
-            @Valid @RequestBody UserRequest request) {
+            @Valid @RequestBody UserCreateRequest request) {
 
         UserResponse response = userService.createUser(request);
 
@@ -60,10 +63,11 @@ public class UserController {
             @PathVariable
             @Positive(message = "User ID must be positive")
             Long id,
-            @Valid @RequestBody UserRequest request) {
+            @Valid @RequestBody UserRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
 
         return ResponseEntity.ok(
-                userService.updateUser(id, request)
+                userService.updateUser(id, request, Long.valueOf(jwt.getSubject()))
         );
     }
 
@@ -71,9 +75,10 @@ public class UserController {
     public ResponseEntity<Void> deleteUser(
             @PathVariable
             @Positive(message = "User ID must be positive")
-            Long id) {
+            Long id,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        userService.deleteUser(id);
+        userService.deleteUser(id, Long.valueOf(jwt.getSubject()));
 
         return ResponseEntity.noContent().build();
     }

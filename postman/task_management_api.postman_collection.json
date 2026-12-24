@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Task Management API - Demo Runner (Mandatory Due Date)",
-    "description": "Local demo only. Before running, reset the dedicated demo database with TRUNCATE TABLE tasks, users RESTART IDENTITY; (destructive). Run folders 01\u201304 in order. Folder 05 is optional; deselect it to retain records. No dynamic variables or pre-request scripts. Each request checks its expected HTTP status. Assumes localhost:8080 and Gmail validation. All task creation and update requests require dueDate in yyyy-MM-dd format. Dates are fixed for demonstration.",
+    "name": "Task Management API - Mini Project 3",
+    "description": "Run against a local demo database. Set unique emailOne/emailTwo and local-only passwordOne/passwordTwo values before running. Use a 350 ms runner delay to stay within the gateway rate. IDs and tokens are captured from responses; no database reset is required. Run the optional rate and cleanup folders in the same runner session, or enable Keep variable values for later runs. DAY 2 - Mini Project 3: GET /api/tasks returns a cursor page. Run Day 2 separately after Day 1 setup and before any cleanup. Retain collection variables. Manually run dead-letter requests after a job reaches DEAD.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -9,7 +9,7 @@
       "name": "01 - User Management",
       "item": [
         {
-          "name": "Create Rishwanth (ID 1)",
+          "name": "Create Rishwanth (owner)",
           "request": {
             "method": "POST",
             "header": [
@@ -18,15 +18,18 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users",
+            "url": "{{baseUrl}}/api/users",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"Rishwanth\",\n    \"email\": \"rishwanth@gmail.com\"\n}",
+              "raw": "{\n    \"name\": \"Rishwanth\",\n    \"email\": \"{{emailOne}}\",\n    \"password\": \"{{passwordOne}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -37,14 +40,15 @@
                 "exec": [
                   "pm.test(\"HTTP 201\", function () {",
                   "    pm.response.to.have.status(201);",
-                  "});"
+                  "});",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set(\"userOneId\", pm.response.json().id); pm.collectionVariables.set(\"emailOneUpper\", pm.collectionVariables.get(\"emailOne\").toUpperCase()); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Create Rishi (ID 2)",
+          "name": "Create Rishi (second user)",
           "request": {
             "method": "POST",
             "header": [
@@ -53,15 +57,18 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users",
+            "url": "{{baseUrl}}/api/users",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"Rishi\",\n    \"email\": \"rishi@gmail.com\"\n}",
+              "raw": "{\n    \"name\": \"Rishi\",\n    \"email\": \"{{emailTwo}}\",\n    \"password\": \"{{passwordTwo}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -72,7 +79,84 @@
                 "exec": [
                   "pm.test(\"HTTP 201\", function () {",
                   "    pm.response.to.have.status(201);",
-                  "});"
+                  "});",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"userTwoId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as owner",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{emailOne}}\",\"password\":\"{{passwordOne}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"accessToken\", pm.response.json().accessToken);",
+                  "pm.test(\"Bearer token, 15-minute lifetime\", () => { const body = pm.response.json(); pm.expect(body.tokenType).to.eql(\"Bearer\"); pm.expect(body.expiresIn).to.eql(900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as second user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{emailTwo}}\",\"password\":\"{{passwordTwo}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"accessTokenTwo\", pm.response.json().accessToken);",
+                  "pm.test(\"Bearer token, 15-minute lifetime\", () => { const body = pm.response.json(); pm.expect(body.tokenType).to.eql(\"Bearer\"); pm.expect(body.expiresIn).to.eql(900); });"
                 ]
               }
             }
@@ -83,7 +167,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/users"
+            "url": "{{baseUrl}}/api/users"
           },
           "event": [
             {
@@ -104,7 +188,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/users/1"
+            "url": "{{baseUrl}}/api/users/{{userOneId}}"
           },
           "event": [
             {
@@ -130,10 +214,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users/1",
+            "url": "{{baseUrl}}/api/users/{{userOneId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"Rishwanth Reddy\",\n    \"email\": \"rishwanth@gmail.com\"\n}",
+              "raw": "{\n    \"name\": \"Rishwanth Reddy\",\n    \"email\": \"{{emailOne}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -161,7 +245,7 @@
       "name": "02 - Task Management",
       "item": [
         {
-          "name": "Create Java task (ID 1)",
+          "name": "Create Java task",
           "request": {
             "method": "POST",
             "header": [
@@ -170,10 +254,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Learn Java\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"PENDING\",\n    \"userId\": 1,\n    \"dueDate\": \"2026-12-15\"\n}",
+              "raw": "{\n    \"title\": \"Learn Java\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"PENDING\",\n    \"userId\": {{userOneId}},\n    \"dueDate\": \"2026-12-15\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -189,14 +273,15 @@
                 "exec": [
                   "pm.test(\"HTTP 201\", function () {",
                   "    pm.response.to.have.status(201);",
-                  "});"
+                  "});",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"taskOneId\", pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Create SQL task (ID 2)",
+          "name": "Create SQL task",
           "request": {
             "method": "POST",
             "header": [
@@ -205,10 +290,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Learn SQL\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"COMPLETED\",\n    \"userId\": 1,\n    \"dueDate\": \"2026-12-18\"\n}",
+              "raw": "{\n    \"title\": \"Learn SQL\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"COMPLETED\",\n    \"userId\": {{userOneId}},\n    \"dueDate\": \"2026-12-18\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -224,14 +309,15 @@
                 "exec": [
                   "pm.test(\"HTTP 201\", function () {",
                   "    pm.response.to.have.status(201);",
-                  "});"
+                  "});",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"taskTwoId\", pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Create Spring task (ID 3)",
+          "name": "Create Spring task",
           "request": {
             "method": "POST",
             "header": [
@@ -240,10 +326,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Learn Spring Boot\",\n    \"userId\": 2,\n    \"dueDate\": \"2026-12-20\"\n}",
+              "raw": "{\n    \"title\": \"Learn Spring Boot\",\n    \"userId\": {{userTwoId}},\n    \"dueDate\": \"2026-12-20\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -259,7 +345,8 @@
                 "exec": [
                   "pm.test(\"HTTP 201\", function () {",
                   "    pm.response.to.have.status(201);",
-                  "});"
+                  "});",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"taskThreeId\", pm.response.json().id);"
                 ]
               }
             }
@@ -270,7 +357,8 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks"
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "DAY 2 - Cursor Pagination: task listing returns items and nextCursor."
           },
           "event": [
             {
@@ -280,7 +368,8 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () {",
                   "    pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });"
                 ]
               }
             }
@@ -291,7 +380,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks/1"
+            "url": "{{baseUrl}}/api/tasks/{{taskOneId}}"
           },
           "event": [
             {
@@ -317,10 +406,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks/1",
+            "url": "{{baseUrl}}/api/tasks/{{taskOneId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Learn Java Collections\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"IN_PROGRESS\",\n    \"userId\": 1,\n    \"dueDate\": \"2026-12-25\"\n}",
+              "raw": "{\n    \"title\": \"Learn Java Collections\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"IN_PROGRESS\",\n    \"userId\": {{userOneId}},\n    \"dueDate\": \"2026-12-25\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -352,7 +441,8 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks?status=COMPLETED"
+            "url": "{{baseUrl}}/api/tasks?status=COMPLETED",
+            "description": "DAY 2 - Cursor Pagination: task listing returns items and nextCursor."
           },
           "event": [
             {
@@ -362,7 +452,9 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () {",
                   "    pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "pm.test(\"Status filter\", () => pm.expect(pm.response.json().items.every(t => t.status === \"COMPLETED\")).to.be.true);"
                 ]
               }
             }
@@ -373,7 +465,8 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks?userId=1"
+            "url": "{{baseUrl}}/api/tasks?userId={{userOneId}}",
+            "description": "DAY 2 - Cursor Pagination: task listing returns items and nextCursor."
           },
           "event": [
             {
@@ -383,7 +476,9 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () {",
                   "    pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "pm.test(\"User filter\", () => pm.expect(pm.response.json().items.every(t => String(t.userId) === String(pm.collectionVariables.get(\"userOneId\")))).to.be.true);"
                 ]
               }
             }
@@ -394,7 +489,8 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks?status=IN_PROGRESS&userId=1"
+            "url": "{{baseUrl}}/api/tasks?status=IN_PROGRESS&userId={{userOneId}}",
+            "description": "DAY 2 - Cursor Pagination: task listing returns items and nextCursor."
           },
           "event": [
             {
@@ -404,7 +500,9 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () {",
                   "    pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "pm.test(\"Combined filters\", () => pm.expect(pm.response.json().items.every(t => t.status === \"IN_PROGRESS\" && String(t.userId) === String(pm.collectionVariables.get(\"userOneId\")))).to.be.true);"
                 ]
               }
             }
@@ -415,7 +513,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/users/1/tasks"
+            "url": "{{baseUrl}}/api/users/{{userOneId}}/tasks"
           },
           "event": [
             {
@@ -436,7 +534,8 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks?status=COMPLETED&userId=2"
+            "url": "{{baseUrl}}/api/tasks?status=COMPLETED&userId={{userTwoId}}",
+            "description": "DAY 2 - Cursor Pagination: task listing returns items and nextCursor."
           },
           "event": [
             {
@@ -446,7 +545,9 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () {",
                   "    pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "pm.test(\"No matches\", () => pm.expect(pm.response.json().items).to.be.empty);"
                 ]
               }
             }
@@ -462,7 +563,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/users/99999"
+            "url": "{{baseUrl}}/api/users/{{missingId}}"
           },
           "event": [
             {
@@ -483,7 +584,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks/99999"
+            "url": "{{baseUrl}}/api/tasks/{{missingId}}"
           },
           "event": [
             {
@@ -509,15 +610,18 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users",
+            "url": "{{baseUrl}}/api/users",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"Duplicate\",\n    \"email\": \"RISHWANTH@GMAIL.COM\"\n}",
+              "raw": "{\n    \"name\": \"Duplicate\",\n    \"email\": \"{{emailOneUpper}}\",\n    \"password\": \"{{passwordOne}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -544,15 +648,25 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users/2",
+            "url": "{{baseUrl}}/api/users/{{userTwoId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"Rishi\",\n    \"email\": \"rishwanth@gmail.com\"\n}",
+              "raw": "{\n    \"name\": \"Rishi\",\n    \"email\": \"{{emailOne}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenTwo}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -579,15 +693,18 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users",
+            "url": "{{baseUrl}}/api/users",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"\",\n    \"email\": \"demo@gmail.com\"\n}",
+              "raw": "{\n    \"name\": \"\",\n    \"email\": \"demo@gmail.com\",\n    \"password\": \"{{passwordOne}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -614,15 +731,18 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users",
+            "url": "{{baseUrl}}/api/users",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"Demo\",\n    \"email\": \"invalid\"\n}",
+              "raw": "{\n    \"name\": \"Demo\",\n    \"email\": \"invalid\",\n    \"password\": \"{{passwordOne}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -649,15 +769,18 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/users",
+            "url": "{{baseUrl}}/api/users",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"Demo\",\n    \"email\": \"demo@yahoo.com\"\n}",
+              "raw": "{\n    \"name\": \"Demo\",\n    \"email\": \"demo@yahoo.com\",\n    \"password\": \"{{passwordOne}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -684,10 +807,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"PENDING\",\n    \"userId\": 1,\n    \"dueDate\": \"2026-12-20\"\n}",
+              "raw": "{\n    \"title\": \"\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"PENDING\",\n    \"userId\": {{userOneId}},\n    \"dueDate\": \"2026-12-20\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -719,7 +842,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
               "raw": "{\n    \"title\": \"Demo\",\n    \"dueDate\": \"2026-12-20\"\n}",
@@ -754,7 +877,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
               "raw": "{\n    \"title\": \"Demo\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"PENDING\",\n    \"userId\": -1,\n    \"dueDate\": \"2026-12-20\"\n}",
@@ -789,10 +912,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Demo\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"PENDING\",\n    \"userId\": 99999,\n    \"dueDate\": \"2026-12-20\"\n}",
+              "raw": "{\n    \"title\": \"Demo\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"PENDING\",\n    \"userId\": {{missingId}},\n    \"dueDate\": \"2026-12-20\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -824,10 +947,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Demo\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"DONE\",\n    \"userId\": 1,\n    \"dueDate\": \"2026-12-20\"\n}",
+              "raw": "{\n    \"title\": \"Demo\",\n    \"description\": \"Practice backend development\",\n    \"status\": \"DONE\",\n    \"userId\": {{userOneId}},\n    \"dueDate\": \"2026-12-20\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -854,7 +977,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks?status=DONE"
+            "url": "{{baseUrl}}/api/tasks?status=DONE"
           },
           "event": [
             {
@@ -875,7 +998,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/users/abc"
+            "url": "{{baseUrl}}/api/users/abc"
           },
           "event": [
             {
@@ -896,7 +1019,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/users/0"
+            "url": "{{baseUrl}}/api/users/0"
           },
           "event": [
             {
@@ -917,7 +1040,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks?userId=-1"
+            "url": "{{baseUrl}}/api/tasks?userId=-1"
           },
           "event": [
             {
@@ -938,7 +1061,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "http://localhost:8080/api/tasks?userId=99999"
+            "url": "{{baseUrl}}/api/tasks?userId={{missingId}}"
           },
           "event": [
             {
@@ -959,7 +1082,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "http://localhost:8080/api/users/1"
+            "url": "{{baseUrl}}/api/users/{{userOneId}}"
           },
           "event": [
             {
@@ -985,10 +1108,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": 1\n}",
+              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": {{userOneId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1020,10 +1143,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": 1,\n    \"dueDate\": null\n}",
+              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": {{userOneId}},\n    \"dueDate\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1055,10 +1178,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks",
+            "url": "{{baseUrl}}/api/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": 1,\n    \"dueDate\": \"20/12/2026\"\n}",
+              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": {{userOneId}},\n    \"dueDate\": \"20/12/2026\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1090,10 +1213,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "http://localhost:8080/api/tasks/1",
+            "url": "{{baseUrl}}/api/tasks/{{taskOneId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": 1\n}",
+              "raw": "{\n    \"title\": \"Due date validation test\",\n    \"description\": \"Check mandatory date\",\n    \"status\": \"PENDING\",\n    \"userId\": {{userOneId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1118,16 +1241,316 @@
       ]
     },
     {
-      "name": "05 - Cleanup (optional)",
+      "name": "05 - Authentication and Ownership",
+      "item": [
+        {
+          "name": "Public health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"JSON error response\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); pm.expect(pm.response.json().status).to.eql(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nested task endpoint requires JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userOneId}}/tasks",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"JSON error response\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); pm.expect(pm.response.json().status).to.eql(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid-token"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"JSON error response\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); pm.expect(pm.response.json().status).to.eql(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{emailOne}}\",\"password\":\"wrong-demo-password\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"JSON error response\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); pm.expect(pm.response.json().status).to.eql(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Non-owner cannot update task",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks/{{taskOneId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Unauthorized change\",\"status\":\"COMPLETED\",\"userId\":{{userTwoId}},\"dueDate\":\"2026-12-25\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenTwo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"JSON error response\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); pm.expect(pm.response.json().status).to.eql(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Non-owner cannot delete task",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks/{{taskOneId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenTwo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"JSON error response\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); pm.expect(pm.response.json().status).to.eql(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify rejected changes did not modify task",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks/{{taskOneId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenTwo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Task still belongs to owner and was not modified\", () => { const task = pm.response.json(); pm.expect(task.title).to.eql(\"Learn Java Collections\"); pm.expect(task.status).to.eql(\"IN_PROGRESS\"); pm.expect(String(task.userId)).to.eql(pm.collectionVariables.get(\"userOneId\").toString()); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Rate limiting (optional)",
+      "item": [
+        {
+          "name": "Verify rate-limit response (concurrent requests)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "DAY 2 - Cursor Pagination: task listing returns items and nextCursor."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Let the per-IP allowance recover before starting the burst.",
+                  "setTimeout(() => {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Initial request reached backend\", () => pm.response.to.have.status(200));",
+                  "// Run before cleanup, using a valid accessToken. Requests are sent concurrently.",
+                  "const statuses = [];",
+                  "for (let n = 0; n < 30; n++) {",
+                  "  pm.sendRequest({url: pm.collectionVariables.get(\"baseUrl\") + \"/api/tasks\", method: \"GET\", header: {Authorization: \"Bearer \" + pm.collectionVariables.get(\"accessToken\")}}, (err, res) => {",
+                  "    pm.test(\"Gateway request completed\", () => pm.expect(err).to.not.exist);",
+                  "    if (err) return;",
+                  "    statuses.push(res.code);",
+                  "    pm.test(\"Allowed or rate limited\", () => pm.expect([200, 429]).to.include(res.code));",
+                  "    if (res.code === 429) pm.test(\"JSON 429\", () => { pm.expect(res.headers.get(\"Content-Type\")).to.include(\"application/json\"); pm.expect(res.json().error).to.eql(\"Too many requests\"); });",
+                  "    if (statuses.length === 30) pm.test(\"Burst includes allowed requests and 429 responses\", () => { pm.expect(statuses).to.include(200); pm.expect(statuses).to.include(429); });",
+                  "  });",
+                  "}",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Cleanup (optional)",
       "item": [
         {
           "name": "Delete task 1",
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "http://localhost:8080/api/tasks/1"
+            "url": "{{baseUrl}}/api/tasks/{{taskOneId}}"
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait for the NGINX rate-limit allowance to recover after a burst.",
+                  "setTimeout(() => {}, 2000);"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1146,7 +1569,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "http://localhost:8080/api/tasks/2"
+            "url": "{{baseUrl}}/api/tasks/{{taskTwoId}}"
           },
           "event": [
             {
@@ -1167,7 +1590,17 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "http://localhost:8080/api/tasks/3"
+            "url": "{{baseUrl}}/api/tasks/{{taskThreeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenTwo}}",
+                  "type": "string"
+                }
+              ]
+            }
           },
           "event": [
             {
@@ -1188,7 +1621,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "http://localhost:8080/api/users/1"
+            "url": "{{baseUrl}}/api/users/{{userOneId}}"
           },
           "event": [
             {
@@ -1209,7 +1642,17 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "http://localhost:8080/api/users/2"
+            "url": "{{baseUrl}}/api/users/{{userTwoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenTwo}}",
+                  "type": "string"
+                }
+              ]
+            }
           },
           "event": [
             {
@@ -1226,6 +1669,416 @@
           ]
         }
       ]
+    },
+    {
+      "name": "08 - DAY 2 - System Design (manual review)",
+      "description": "Run after Day 1 folders 01-05 with variables retained and before cleanup. Run the email and dead-letter requests individually at the appropriate failure setting.",
+      "item": [
+        {
+          "name": "DAY 2 - Create task with Idempotency-Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{day2Key}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Day 2 idempotent task\",\"status\":\"PENDING\",\"dueDate\":\"2026-12-31\",\"userId\":{{userOneId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"day2Key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set(\"day2TaskId\", pm.response.json().id); pm.collectionVariables.set(\"day2Response\", pm.response.text()); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retry the same task creation request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{day2Key}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Day 2 idempotent task\",\"status\":\"PENDING\",\"dueDate\":\"2026-12-31\",\"userId\":{{userOneId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Same task ID and original response\", () => { pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get(\"day2TaskId\"))); pm.expect(pm.response.json()).to.deep.eql(JSON.parse(pm.collectionVariables.get(\"day2Response\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reuse key with a different body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{day2Key}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Changed title\",\"status\":\"PENDING\",\"dueDate\":\"2026-12-31\",\"userId\":{{userOneId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"JSON conflict status\", () => pm.expect(pm.response.json().status).to.eql(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve first page of tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?limit=2"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "const page = pm.response.json(); pm.collectionVariables.set(\"day2Cursor\", page.nextCursor || \"\"); pm.collectionVariables.set(\"day2FirstPageIds\", JSON.stringify(page.items.map(t => t.id)));",
+                  "pm.test(\"Page is bounded\", () => pm.expect(page.items.length).to.be.at.most(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve next page of tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?limit=2&after={{day2Cursor}}",
+            "description": "Run after the first page when nextCursor is non-null."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "pm.test(\"No repeats and descending cursor\", () => { const prior = JSON.parse(pm.collectionVariables.get(\"day2FirstPageIds\")); const cursor = Number(pm.collectionVariables.get(\"day2Cursor\")); const ids = pm.response.json().items.map(t => t.id); pm.expect(ids.every(id => id < cursor && !prior.includes(id))).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagination with status filtering",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?status=PENDING&limit=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "pm.test(\"Only pending tasks\", () => pm.expect(pm.response.json().items.every(t => t.status === \"PENDING\")).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagination with user filtering",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tasks?userId={{userOneId}}&limit=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cursor page shape\", () => { const page = pm.response.json(); pm.expect(page.items).to.be.an(\"array\"); pm.expect(page).to.have.property(\"nextCursor\"); pm.expect(page.nextCursor === null || typeof page.nextCursor === \"string\").to.be.true; });",
+                  "pm.test(\"Only assigned user tasks\", () => pm.expect(pm.response.json().items.every(t => String(t.userId) === String(pm.collectionVariables.get(\"userOneId\")))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create task for delayed or failed email demonstration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tasks",
+            "description": "Run manually with MOCK_DELAY_MS=3000 and MOCK_FAILURE_RATE=1 for the dead-letter demo, or 0 for a successful asynchronous email.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Day 2 email job demonstration\",\"status\":\"PENDING\",\"dueDate\":\"2026-12-31\",\"userId\":{{userOneId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"day2DeadTaskId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve DEAD jobs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/jobs?status=DEAD",
+            "description": "Wait for five failures before running. Captures the demo job ID if a task ID was saved."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const jobs = pm.response.json(); pm.test(\"Only DEAD jobs\", () => { pm.expect(jobs).to.be.an(\"array\"); pm.expect(jobs.every(j => j.status === \"DEAD\")).to.be.true; });",
+                  "const taskId = pm.collectionVariables.get(\"day2DeadTaskId\"); const job = taskId ? jobs.find(j => String(j.taskId) === String(taskId)) : jobs[0]; pm.collectionVariables.set(\"deadJobId\", job ? String(job.id) : \"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Manually retry a DEAD job",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/jobs/{{deadJobId}}/retry",
+            "description": "Restart locally with MOCK_FAILURE_RATE=0, refresh login if necessary, and verify deadJobId before sending."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Same job requeued with zero attempts\", () => { const job = pm.response.json(); pm.expect(String(job.id)).to.eql(String(pm.collectionVariables.get(\"deadJobId\"))); pm.expect(job.status).to.eql(\"PENDING\"); pm.expect(job.attempts).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve DONE jobs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/jobs?status=DONE",
+            "description": "Run after manually retrying or after a successful asynchronous delivery."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Only DONE jobs\", () => pm.expect(pm.response.json().every(j => j.status === \"DONE\")).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "emailOne",
+      "value": "demo-owner@gmail.com"
+    },
+    {
+      "key": "emailTwo",
+      "value": "demo-other@gmail.com"
+    },
+    {
+      "key": "passwordOne",
+      "value": ""
+    },
+    {
+      "key": "passwordTwo",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "accessTokenTwo",
+      "value": ""
+    },
+    {
+      "key": "emailOneUpper",
+      "value": ""
+    },
+    {
+      "key": "userOneId",
+      "value": ""
+    },
+    {
+      "key": "userTwoId",
+      "value": ""
+    },
+    {
+      "key": "taskOneId",
+      "value": ""
+    },
+    {
+      "key": "taskTwoId",
+      "value": ""
+    },
+    {
+      "key": "taskThreeId",
+      "value": ""
+    },
+    {
+      "key": "missingId",
+      "value": "9223372036854775807"
+    },
+    {
+      "key": "day2Key",
+      "value": ""
+    },
+    {
+      "key": "day2TaskId",
+      "value": ""
+    },
+    {
+      "key": "day2Response",
+      "value": ""
+    },
+    {
+      "key": "day2Cursor",
+      "value": ""
+    },
+    {
+      "key": "day2FirstPageIds",
+      "value": ""
+    },
+    {
+      "key": "day2DeadTaskId",
+      "value": ""
+    },
+    {
+      "key": "deadJobId",
+      "value": ""
     }
   ]
 }

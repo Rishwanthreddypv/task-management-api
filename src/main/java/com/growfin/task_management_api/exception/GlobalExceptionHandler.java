@@ -1,3 +1,5 @@
+// DAY 2 - Modified for Mini Project 3
+// Changes: Map Day 2 input and idempotency conflicts to the existing JSON error format.
 package com.growfin.task_management_api.exception;
 
 import com.growfin.task_management_api.dto.response.ErrorResponse;
@@ -10,6 +12,8 @@ import org.slf4j.LoggerFactory;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -60,7 +64,7 @@ public class GlobalExceptionHandler {
             RuntimeException ex,
             HttpServletRequest request) {
 
-        log.warn("Conflict: " + request.getRequestURI(), ex);
+        log.warn("Conflict: " + request.getRequestURI());
 
         String message = ex.getMessage();
 
@@ -83,8 +87,8 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException ex,
             HttpServletRequest request) {
 
-        log.warn("DTO validation failed: "
-                + request.getRequestURI(), ex);
+        // Binding exceptions may include rejected password values.
+        log.warn("DTO validation failed: " + request.getRequestURI());
 
         Map<String, String> errors = new HashMap<>();
 
@@ -118,7 +122,7 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request) {
 
-        log.warn("Invalid request: " + request.getRequestURI(), ex);
+        log.warn("Invalid request: " + request.getRequestURI());
 
         String message = "Invalid or malformed request body";
 
@@ -184,8 +188,7 @@ public ResponseEntity<ErrorResponse> handleParameterValidation(
         );
     }
 
-    log.warn("Parameter validation failed: "
-            + request.getRequestURI(), ex);
+    log.warn("Parameter validation failed: " + request.getRequestURI());
 
     // Collect validation errors from nested DTO objects.
     Map<String, String> errors = new HashMap<>();
@@ -223,6 +226,25 @@ public ResponseEntity<ErrorResponse> handleParameterValidation(
             request
     );
 }
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCredentials(
+            BadCredentialsException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.UNAUTHORIZED, "Invalid credentials", request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+            AccessDeniedException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    // DAY 2 - Idempotency and Cursor Pagination
+    @ExceptionHandler(Day2RequestException.class)
+    public ResponseEntity<ErrorResponse> handleDay2Request(
+            Day2RequestException ex, HttpServletRequest request) {
+        return buildResponse(ex.getStatus(), ex.getMessage(), request);
+    }
+
     // Handler 6
     // Framework errors and unexpected errors
     @ExceptionHandler(Exception.class)

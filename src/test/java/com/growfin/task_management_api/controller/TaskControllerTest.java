@@ -14,6 +14,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import com.growfin.task_management_api.config.SecurityConfig;
+import com.growfin.task_management_api.security.SecurityErrorHandler;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
@@ -25,9 +29,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(TaskController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, SecurityConfig.class, SecurityErrorHandler.class})
 class TaskControllerTest {
     @Autowired private MockMvc mvc;
+    @MockitoBean private JwtDecoder jwtDecoder;
     @MockitoBean private TaskService taskService;
 
     private static final String URL = "/api/tasks";
@@ -44,7 +49,7 @@ class TaskControllerTest {
     @Test
     void createTask_WithValidBody_ShouldReturn201() throws Exception {
         when(taskService.createTask(any(TaskRequest.class))).thenReturn(response());
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID))
+        mvc.perform(post(URL).with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", URL + "/10"))
                 .andExpect(jsonPath("$.id").value(10))
@@ -63,7 +68,7 @@ class TaskControllerTest {
     @Test
     void getAllTasks_WithoutFilters_ShouldReturn200() throws Exception {
         when(taskService.getAllTasks(null, null)).thenReturn(List.of(response()));
-        mvc.perform(get(URL)).andExpect(status().isOk())
+        mvc.perform(get(URL).with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(10));
         verify(taskService).getAllTasks(null, null);
@@ -79,7 +84,7 @@ class TaskControllerTest {
     @MethodSource("filters")
     void getAllTasks_WithFilters_ShouldForwardParameters(String query, TaskStatus state, Long userId) throws Exception {
         when(taskService.getAllTasks(state, userId)).thenReturn(List.of(response()));
-        mvc.perform(get(URL + query)).andExpect(status().isOk())
+        mvc.perform(get(URL + query).with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(10));
         verify(taskService).getAllTasks(state, userId);
     }
@@ -88,7 +93,7 @@ class TaskControllerTest {
     @Test
     void getTaskById_WithExistingId_ShouldReturn200() throws Exception {
         when(taskService.getTaskById(10L)).thenReturn(response());
-        mvc.perform(get(URL + "/10")).andExpect(status().isOk())
+        mvc.perform(get(URL + "/10").with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.dueDate").value("2026-12-20"));
         verify(taskService).getTaskById(10L);
@@ -97,25 +102,25 @@ class TaskControllerTest {
     // Test 042: Update Task With Valid Body Should Return200.
     @Test
     void updateTask_WithValidBody_ShouldReturn200() throws Exception {
-        when(taskService.updateTask(eq(10L), any(TaskRequest.class))).thenReturn(response());
-        mvc.perform(put(URL + "/10").contentType(MediaType.APPLICATION_JSON).content(VALID))
+        when(taskService.updateTask(eq(10L), any(TaskRequest.class), eq(1L))).thenReturn(response());
+        mvc.perform(put(URL + "/10").with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(10));
-        verify(taskService).updateTask(eq(10L), argThat(r -> r.getDueDate().equals(LocalDate.of(2026, 12, 20))));
+        verify(taskService).updateTask(eq(10L), argThat(r -> r.getDueDate().equals(LocalDate.of(2026, 12, 20))), eq(1L));
     }
 
     // Test 043: Delete Task With Existing Id Should Return204.
     @Test
     void deleteTask_WithExistingId_ShouldReturn204() throws Exception {
-        mvc.perform(delete(URL + "/10")).andExpect(status().isNoContent())
+        mvc.perform(delete(URL + "/10").with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isNoContent())
                 .andExpect(content().string(""));
-        verify(taskService).deleteTask(10L);
+        verify(taskService).deleteTask(10L, 1L);
     }
 
     // Test 044: Get Task By Id With Missing Id Should Return404.
     @Test
     void getTaskById_WithMissingId_ShouldReturn404() throws Exception {
         when(taskService.getTaskById(999L)).thenThrow(new ResourceNotFoundException("Task not found with id: 999"));
-        mvc.perform(get(URL + "/999")).andExpect(status().isNotFound())
+        mvc.perform(get(URL + "/999").with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Not Found"))
                 .andExpect(jsonPath("$.message").value("Task not found with id: 999"))
@@ -140,7 +145,7 @@ class TaskControllerTest {
     @ParameterizedTest
     @MethodSource("invalidBodies")
     void createTask_WithInvalidFields_ShouldReturn400(String body, String field) throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post(URL).with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Validation failed"))
                 .andExpect(jsonPath("$.fieldErrors." + field).isString());
@@ -153,7 +158,7 @@ class TaskControllerTest {
         when(taskService.createTask(any(TaskRequest.class))).thenReturn(response());
         String body = VALID.replace("Learn testing", "x".repeat(150))
                 .replace("Write tests", "x".repeat(1000)).replace("2026-12-20", "2000-01-01");
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+        mvc.perform(post(URL).with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
         verify(taskService).createTask(argThat(r -> r.getTitle().length() == 150
                 && r.getDescription().length() == 1000 && r.getDueDate().equals(LocalDate.of(2000, 1, 1))));
     }
@@ -162,13 +167,13 @@ class TaskControllerTest {
     void createTask_WithOmittedStatusAndDescription_ShouldAcceptDefaults() throws Exception {
         when(taskService.createTask(any(TaskRequest.class))).thenReturn(response());
         String body = "{\"title\":\"Task\",\"dueDate\":\"2026-12-20\",\"userId\":1}";
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+        mvc.perform(post(URL).with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
         verify(taskService).createTask(argThat(r -> r.getStatus() == TaskStatus.PENDING && r.getDescription() == null));
     }
     // Test 048: Update Task With Missing Due Date Should Return400.
     @Test
     void updateTask_WithMissingDueDate_ShouldReturn400() throws Exception {
-        mvc.perform(put(URL + "/10").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put(URL + "/10").with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON)
                 .content(VALID.replace("\"dueDate\":\"2026-12-20\",", "")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.dueDate").value("Due date is required"));
         verifyNoInteractions(taskService);
@@ -177,7 +182,7 @@ class TaskControllerTest {
     // Test 049: Create Task With Invalid Status Should Return400.
     @Test
     void createTask_WithInvalidStatus_ShouldReturn400() throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID.replace("PENDING", "UNKNOWN")))
+        mvc.perform(post(URL).with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON).content(VALID.replace("PENDING", "UNKNOWN")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid status. Allowed values are: PENDING, IN_PROGRESS, COMPLETED"));
         verifyNoInteractions(taskService);
@@ -185,7 +190,7 @@ class TaskControllerTest {
     // Test 050: Create Task With Invalid Date Should Return400.
     @Test
     void createTask_WithInvalidDate_ShouldReturn400() throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID.replace("2026-12-20", "not-a-date")))
+        mvc.perform(post(URL).with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.APPLICATION_JSON).content(VALID.replace("2026-12-20", "not-a-date")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Invalid or malformed request body"));
         verifyNoInteractions(taskService);
     }
@@ -193,14 +198,14 @@ class TaskControllerTest {
     // Test 051: Get All Tasks With Invalid Status Should Return400.
     @Test
     void getAllTasks_WithInvalidStatus_ShouldReturn400() throws Exception {
-        mvc.perform(get(URL).param("status", "UNKNOWN")).andExpect(status().isBadRequest())
+        mvc.perform(get(URL).with(jwt().jwt(j -> j.subject("1"))).param("status", "UNKNOWN")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid status. Allowed values are: PENDING, IN_PROGRESS, COMPLETED"));
         verifyNoInteractions(taskService);
     }
     // Test 052: Get Task By Id With Nonnumeric Id Should Return400.
     @Test
     void getTaskById_WithNonnumericId_ShouldReturn400() throws Exception {
-        mvc.perform(get(URL + "/abc")).andExpect(status().isBadRequest())
+        mvc.perform(get(URL + "/abc").with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid value for parameter: id"));
         verifyNoInteractions(taskService);
     }
@@ -208,28 +213,28 @@ class TaskControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"0"})
     void getTaskById_WithNonpositiveId_ShouldReturn400(String id) throws Exception {
-        mvc.perform(get(URL + "/" + id)).andExpect(status().isBadRequest());
+        mvc.perform(get(URL + "/" + id).with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isBadRequest());
         verifyNoInteractions(taskService);
     }
     // Test 054: Get All Tasks With Nonpositive User Id Should Return400.
     @ParameterizedTest
     @ValueSource(strings = {"0"})
     void getAllTasks_WithNonpositiveUserId_ShouldReturn400(String id) throws Exception {
-        mvc.perform(get(URL).param("userId", id)).andExpect(status().isBadRequest());
+        mvc.perform(get(URL).with(jwt().jwt(j -> j.subject("1"))).param("userId", id)).andExpect(status().isBadRequest());
         verifyNoInteractions(taskService);
     }
 
     // Test 055: Unsupported Method Should Return405.
     @Test
     void unsupportedMethod_ShouldReturn405() throws Exception {
-        mvc.perform(patch(URL + "/10")).andExpect(status().isMethodNotAllowed())
+        mvc.perform(patch(URL + "/10").with(jwt().jwt(j -> j.subject("1")))).andExpect(status().isMethodNotAllowed())
                 .andExpect(header().exists("Allow"));
         verifyNoInteractions(taskService);
     }
     // Test 056: Unsupported Content Type Should Return415.
     @Test
     void unsupportedContentType_ShouldReturn415() throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.TEXT_PLAIN).content("hello"))
+        mvc.perform(post(URL).with(jwt().jwt(j -> j.subject("1"))).contentType(MediaType.TEXT_PLAIN).content("hello"))
                 .andExpect(status().isUnsupportedMediaType());
         verifyNoInteractions(taskService);
     }
